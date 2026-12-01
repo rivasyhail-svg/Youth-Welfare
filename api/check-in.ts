@@ -1,5 +1,5 @@
 import { neon } from '@neondatabase/serverless';
-import { sections } from '../src/lib/check-in-fields.ts';
+import { sections } from '../src/lib/check-in-fields';
 
 const maxBytes = 24000;
 const fields = sections.flatMap(section => section.fields);
@@ -8,7 +8,7 @@ function json(status: number, body: object) {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 }
 
-export default {
+const handler = {
   async fetch(request: Request) {
     if (request.method !== 'POST') return json(405, { error: 'Use POST.' });
     if (request.headers.get('origin') !== new URL(request.url).origin) {
@@ -69,3 +69,20 @@ export default {
     }
   },
 };
+
+export default async function checkIn(
+  req: import('node:http').IncomingMessage & { body?: unknown },
+  res: import('node:http').ServerResponse,
+) {
+  const host = req.headers.host ?? 'localhost';
+  const protocol = req.headers['x-forwarded-proto'] === 'http' ? 'http' : 'https';
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(req.headers)) {
+    if (typeof value === 'string') headers.set(name, value);
+  }
+  const method = req.method ?? 'GET';
+  const body = method === 'POST' ? (typeof req.body === 'string' ? req.body : JSON.stringify(req.body)) : undefined;
+  const response = await handler.fetch(new Request(protocol + '://' + host + '/api/check-in', { method, headers, body }));
+  res.writeHead(response.status, Object.fromEntries(response.headers));
+  res.end(await response.text());
+}
