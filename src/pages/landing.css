@@ -5,7 +5,7 @@
   justify-items: center;
   gap: clamp(1rem, 3vw, 2.5rem);
   min-height: 86svh;
-  overflow: hidden;
+  overflow: clip;
   isolation: isolate;
   text-align: center;
   padding: clamp(2.5rem, 7vw, 6rem) 1.25rem;
