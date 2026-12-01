@@ -1,11 +1,16 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, CircleCheck, GraduationCap, HeartHandshake, Sprout, UserRound } from 'lucide-react';
+import { Check, ChevronDown, CircleCheck, GraduationCap, HeartHandshake, ShieldCheck, Sprout, UserRound } from 'lucide-react';
 
 import { sections } from '@/lib/check-in-fields';
 
 const stepIcons = [UserRound, GraduationCap, HeartHandshake];
-const fullWidth = new Set(['consent', 'address', 'reasons']);
+const stepDescriptions = [
+  'Share your contact details and tell us who your LifeGen cell leader is.',
+  'Tell us about your schooling. Answer the optional questions that apply to you.',
+  'Tell us where you are in the LifeGen School of Leaders process.',
+];
+const shortTitles = ['Personal', 'Education', 'LCSOL'];
 const control = 'mt-2 min-h-12 w-full rounded-xl border border-[#bacbc1] bg-[#fafcf9] px-4 py-3 text-base font-normal text-[#17382c] transition focus:border-[#24543f] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#24543f]/25';
 
 export default function CheckIn() {
@@ -19,8 +24,7 @@ export default function CheckIn() {
 
   function goTo(next: number) {
     setStep(next);
-    setChecked(false);
-    window.scrollTo(0, 0);
+    setError('');
     requestAnimationFrame(() => document.getElementById('step-title')?.focus());
   }
 
@@ -43,6 +47,7 @@ export default function CheckIn() {
         if (!response.ok) throw new Error('Submission failed');
         setAnswers({});
         setChecked(true);
+        requestAnimationFrame(() => document.getElementById('check-in-complete')?.focus());
       } catch {
         setError('We could not save your check-in. Your answers are still here. Please try again.');
       } finally {
@@ -52,65 +57,115 @@ export default function CheckIn() {
   }
 
   return (
-    <main className="min-h-screen bg-[#eef3ee] px-4 py-5 sm:px-8 sm:py-10 text-[#17382c]">
-      <div className="mx-auto max-w-4xl space-y-5">
-        <Link to="/" className="inline-flex items-center gap-3 rounded-xl text-lg font-bold hover:underline"><span className="rounded-xl bg-white p-2 shadow-sm"><Sprout aria-hidden="true" size={22} /></span> LifeGen Youth Welfare</Link>
-        <header className="rounded-3xl bg-gradient-to-br from-[#17382c] to-[#285842] p-6 text-white shadow-sm sm:p-10">
-          <h1 className="text-3xl font-bold sm:text-4xl">Youth Welfare Check-in</h1>
-          <p className="mt-3 max-w-xl leading-relaxed text-[#e0eee1]">Tell us how you’re doing so LifeGen leaders can support your personal, academic, and spiritual growth.</p>
-        </header>
-        <p className="rounded-xl bg-[#e4efe4] px-4 py-3 text-sm font-semibold">Your answers are collected for LifeGen welfare and follow-up.</p>
-        <ol aria-label="Form progress" className="grid grid-cols-3 gap-2 sm:gap-3">
-          {sections.map(({ title }, index) => {
-            const Icon = index < step ? Check : stepIcons[index];
-            return (
-              <li key={title} aria-current={index === step ? 'step' : undefined} className={'flex min-w-0 flex-col items-start gap-2 rounded-xl border px-2.5 py-3 text-sm leading-tight sm:flex-row sm:items-center sm:gap-3 sm:px-4 ' + (index === step ? 'border-[#24543f] bg-[#24543f] font-bold text-white' : 'border-[#ccd9ce] bg-white text-[#264638]')}>
-                <Icon aria-hidden="true" size={19} className="shrink-0" />
-                <span className="break-words">{title}</span>
-              </li>
-            );
-          })}
-        </ol>
-        {checked ? <p role="status" className="flex items-center gap-3 rounded-xl bg-white p-6"><CircleCheck aria-hidden="true" /> Your check-in was received.</p> : <form key={step} onSubmit={next} autoComplete="off" className="space-y-6 rounded-3xl border border-[#dce6dc] bg-white p-5 shadow-sm sm:p-9">
-          <div>
-            <h2 id="step-title" tabIndex={-1} className="text-2xl font-bold">{section.title}</h2>
-            <p className="mt-2 text-sm text-[#476456]">Step {step + 1} of {sections.length}. Fields marked * are required.</p>
+    <div className="min-h-screen bg-[#f3f6f0] text-[#17382c]">
+      <header className="border-b border-[#dee7dc] bg-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-8">
+          <Link to="/" className="inline-flex items-center gap-2.5 font-bold hover:underline">
+            <span className="rounded-lg bg-[#e5eee2] p-2"><Sprout aria-hidden="true" size={21} /></span>
+            LifeGen Youth Welfare
+          </Link>
+          <Link to="/" className="rounded-lg px-2 py-2 text-sm font-semibold hover:bg-[#eff4ed]">Home</Link>
+        </div>
+      </header>
+      <main className="mx-auto grid max-w-6xl gap-4 px-4 py-5 sm:gap-6 sm:px-8 sm:py-9 lg:grid-cols-[17rem_minmax(0,1fr)]">
+        <aside className="space-y-3 lg:space-y-4">
+          <div className="rounded-2xl bg-[#17382c] px-5 py-5 text-white sm:px-6 lg:py-7">
+            <h1 className="text-2xl font-bold leading-tight sm:text-3xl">Youth Welfare Check-in</h1>
+            <p className="mt-2 text-sm leading-relaxed text-[#e0eee1]">Tell us how you’re doing so LifeGen leaders can support you at school, in everyday life, and in your faith.</p>
           </div>
-          <div className="grid gap-x-5 gap-y-6 sm:grid-cols-2">
-          {section.fields.map(field => {
-            const value = answers[field.name]?.[0] ?? '';
-            const label = field.label + (field.required ? ' *' : '');
-            if (field.type === 'checks') return (
-              <fieldset key={field.name} className="space-y-2 sm:col-span-2">
-                <legend className="font-semibold">{label}</legend>
-                {field.options?.map(option => <label key={option} className="flex items-start gap-3 cursor-pointer rounded-xl border border-[#dce6dc] bg-[#fafcf9] p-3 transition hover:border-[#8ca895] has-[:checked]:border-[#24543f] has-[:checked]:bg-[#e4efe4]">
-                  <input type="checkbox" name={field.name} value={option} required={field.required} defaultChecked={answers[field.name]?.includes(option)} className="mt-1 h-4 w-4 accent-[#24543f]" />{option}
-                </label>)}
-              </fieldset>
-            );
-            return (
-              <label key={field.name} className={'block font-semibold ' + (fullWidth.has(field.name) ? 'sm:col-span-2' : '')}>
-                {label}
-                {field.options ? <select name={field.name} required={field.required} defaultValue={value} className={control}>
-                  <option value="">Select an answer</option>
-                  {field.options.map(option => <option key={option}>{option}</option>)}
-                </select> : field.type === 'textarea' ? <textarea name={field.name} required={field.required} defaultValue={value} rows={3} className={control} /> :
-                  <input name={field.name} type={field.type ?? 'text'} min={field.type === 'number' ? 0 : undefined} required={field.required} defaultValue={value} className={control} />}
-              </label>
-            );
-          })}
+          <div className="rounded-2xl border border-[#dce6dc] bg-white p-3 lg:p-4">
+            <ol aria-label="Form progress" className="grid grid-cols-3 gap-1 lg:grid-cols-1 lg:gap-2">
+              {sections.map(({ title }, index) => {
+                const complete = checked || index < step;
+                const active = !checked && index === step;
+                const Icon = complete ? Check : stepIcons[index];
+                return (
+                  <li key={title} aria-current={active ? 'step' : undefined} className={'flex min-w-0 flex-col items-center gap-1.5 rounded-xl px-1 py-2 text-center text-sm leading-tight lg:flex-row lg:gap-3 lg:px-3 lg:text-left ' + (active ? 'bg-[#e5eee2] font-bold' : 'text-[#476456]')}>
+                    <span className={'flex h-8 w-8 shrink-0 items-center justify-center rounded-full ' + (active ? 'bg-[#24543f] text-white' : 'bg-[#f0f4ee]')}>
+                      <Icon aria-hidden="true" size={17} />
+                    </span>
+                    <span className="lg:hidden">{shortTitles[index]}</span>
+                    <span className="hidden lg:inline">{title}</span>
+                    {complete && <span className="sr-only">Complete</span>}
+                  </li>
+                );
+              })}
+            </ol>
           </div>
-          {error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-red-900">{error}</p>}
-          <div className="flex flex-wrap justify-between gap-3 border-t border-[#dce6dc] pt-5">
-            <button type="button" onClick={event => {
-              const previous = new FormData(event.currentTarget.form!);
-              setAnswers(current => ({ ...current, ...Object.fromEntries(section.fields.map(field => [field.name, previous.getAll(field.name).map(String)])) }));
-              goTo(step - 1);
-            }} disabled={step === 0 || busy} className="rounded-xl border border-[#b8cabe] px-5 py-3 font-semibold disabled:invisible">Back</button>
-            <button type="submit" disabled={busy} className="rounded-xl bg-[#24543f] px-5 py-3 font-semibold text-white hover:bg-[#17382c]">{step < sections.length - 1 ? 'Continue' : busy ? 'Sending…' : 'Submit check-in'}</button>
-          </div>
-        </form>}
-      </div>
-    </main>
+          <p className="hidden items-start gap-2.5 px-2 text-sm leading-relaxed text-[#476456] lg:flex">
+            <ShieldCheck aria-hidden="true" size={18} className="mt-0.5 shrink-0" />
+            Authorized LifeGen welfare leaders can review your answers for support and follow-up.
+          </p>
+        </aside>
+        {checked ? (
+          <section aria-labelledby="check-in-complete" className="self-start rounded-2xl border border-[#dce6dc] bg-white px-5 py-10 text-center shadow-sm sm:p-12">
+            <CircleCheck aria-hidden="true" size={40} className="mx-auto mb-4 text-[#24543f]" />
+            <h2 id="check-in-complete" tabIndex={-1} className="text-2xl font-bold">Your check-in was received.</h2>
+            <p className="mx-auto mt-2 max-w-md text-[#476456]">Thank you for sharing. LifeGen welfare leaders can now review your check-in.</p>
+            <Link to="/" className="mt-6 inline-block rounded-xl bg-[#24543f] px-5 py-3 font-semibold text-white hover:bg-[#17382c]">Return home</Link>
+          </section>
+        ) : (
+          <form key={step} onSubmit={next} autoComplete="off" className="min-w-0 self-start rounded-2xl border border-[#dce6dc] bg-white shadow-sm">
+            <div className="border-b border-[#e3ebe1] px-4 py-5 sm:px-8">
+              <p className="mb-2 text-sm font-semibold text-[#476456]">Step {step + 1} of {sections.length}</p>
+              <h2 id="step-title" tabIndex={-1} className="text-2xl font-bold tracking-tight sm:text-3xl">{section.title}</h2>
+              <p className="mt-2 text-sm leading-relaxed text-[#476456]">{stepDescriptions[step]}</p>
+              <p className="mt-2 text-sm text-[#476456]">Fields marked * are required.</p>
+            </div>
+            <div className="grid gap-x-5 gap-y-5 px-4 py-5 sm:grid-cols-2 sm:px-8 sm:py-7">
+              {section.fields.map(field => {
+                const value = answers[field.name]?.[0] ?? '';
+                const label = field.label + (field.required ? ' *' : '');
+                if (field.type === 'checks') return (
+                  <fieldset key={field.name} className="min-w-0 space-y-2 sm:col-span-2">
+                    <legend className="mb-1 font-semibold">{label}</legend>
+                    {field.name === 'consent' && <p className="text-sm text-[#476456]">Authorized LifeGen welfare leaders can review your answers for support and follow-up.</p>}
+                    <div className={field.name === 'reasons' ? 'grid gap-2 sm:grid-cols-2' : ''}>
+                      {field.options?.map(option => (
+                        <label key={option} className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#dce6dc] bg-[#fafcf9] p-3 leading-relaxed transition hover:border-[#8ca895] has-[:checked]:border-[#24543f] has-[:checked]:bg-[#e4efe4]">
+                          <input type="checkbox" name={field.name} value={option} required={field.required} defaultChecked={answers[field.name]?.includes(option)} className="mt-1 h-5 w-5 shrink-0 accent-[#24543f]" />
+                          <span>{option}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                );
+                return (
+                  <label key={field.name} className={'block min-w-0 font-semibold ' + (field.type === 'textarea' || section.fields.length < 6 || step === 1 ? 'sm:col-span-2' : '')}>
+                    {label}
+                    {field.options ? (
+                      <span className="relative block">
+                        <select name={field.name} required={field.required} defaultValue={value} className={control + ' appearance-none pr-10'}>
+                          <option value="">Select an answer</option>
+                          {field.options.map(option => <option key={option}>{option}</option>)}
+                        </select>
+                        <ChevronDown aria-hidden="true" size={17} className="pointer-events-none absolute bottom-4 right-4" />
+                      </span>
+                    ) : field.type === 'textarea' ? (
+                      <textarea name={field.name} required={field.required} defaultValue={value} rows={3} maxLength={2000} className={control + ' resize-y'} />
+                    ) : (
+                      <input name={field.name} type={field.type ?? 'text'} min={field.type === 'number' ? 0 : undefined} max={field.type === 'number' ? 999 : undefined} maxLength={2000} required={field.required} defaultValue={value} className={control} />
+                    )}
+                  </label>
+                );
+              })}
+            </div>
+            <div className="border-t border-[#e3ebe1] bg-[#fafcf9] px-4 py-4 sm:px-8">
+              {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-4 text-red-900">{error}</p>}
+              <div className="flex items-center gap-3">
+                {step > 0 && <button type="button" onClick={event => {
+                  const form = event.currentTarget.form;
+                  if (!form) return;
+                  const previous = new FormData(form);
+                  setAnswers(current => ({ ...current, ...Object.fromEntries(section.fields.map(field => [field.name, previous.getAll(field.name).map(String)])) }));
+                  goTo(step - 1);
+                }} disabled={busy} className="rounded-xl border border-[#b8cabe] bg-white px-5 py-3 font-semibold hover:bg-[#eff4ed] disabled:opacity-50">Back</button>}
+                <button type="submit" disabled={busy} className="ml-auto rounded-xl bg-[#24543f] px-5 py-3 font-semibold text-white hover:bg-[#17382c] disabled:opacity-60">{step < sections.length - 1 ? 'Continue' : busy ? 'Sending…' : 'Submit check-in'}</button>
+              </div>
+            </div>
+          </form>
+        )}
+      </main>
+    </div>
   );
 }
