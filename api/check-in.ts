@@ -1,5 +1,5 @@
 import { neon } from '@neondatabase/serverless';
-import { sections } from '../src/lib/check-in-fields';
+import { sections } from '../src/lib/check-in-fields.js';
 
 const maxBytes = 24000;
 const fields = sections.flatMap(section => section.fields);
@@ -37,7 +37,7 @@ const handler = {
     }
     const clean: Record<string, string[]> = {};
     for (const field of fields) {
-      const values = Object.hasOwn(answers, field.name) ? answers[field.name] : [];
+      const values = Object.prototype.hasOwnProperty.call(answers, field.name) ? answers[field.name] : [];
       if (!Array.isArray(values) || values.some(value => typeof value !== 'string' || value.length > 2000)) {
         return json(400, { error: 'Invalid answer.' });
       }
