@@ -35,3 +35,13 @@ the production frontend.
    For a custom hostname, set `LEADER_ORIGIN` to its HTTPS origin and update the redirect URI.
 4. Redeploy and open `/leaders`. Verify an approved account can read and edit a
    fictional submission and an unapproved account cannot access the API.
+
+## Historical Google Forms responses
+
+Run `database/google-forms-import.sql` after the original schema. Export the
+original **Form Responses 1** tab as CSV into a private location outside Git.
+Run `python3 scripts/import-google-forms.py /path/to/responses.csv` to validate
+locally. With the intended Neon database configured as `DATABASE_URL`, rerun
+with `--apply` to import in one statement. Only responses with recorded consent
+are imported. Identical exports can be replayed without adding duplicate rows.
+Keep the original export unchanged for any retry.
