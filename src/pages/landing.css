@@ -166,3 +166,98 @@
     }
   }
 }
+
+.life-atmosphere {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  transform: translate(var(--pointer-x, 0), var(--pointer-y, 0));
+  transition: transform 220ms ease-out;
+}
+.life-orbit {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: min(63rem, 118vw);
+  aspect-ratio: 2.7;
+  border: 1px solid #8edcff28;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) rotate(-19deg);
+}
+.life-orbit:nth-child(2) {
+  width: min(54rem, 106vw);
+  border-color: #a6efd04a;
+  transform: translate(-50%, -50%) rotate(21deg);
+}
+.life-orbit:nth-child(3) {
+  width: min(46rem, 94vw);
+  border-style: dashed;
+  transform: translate(-50%, -50%) rotate(-33deg);
+}
+.life-particle {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  color: #7bd9ff;
+  background: currentColor;
+  box-shadow: 0 0 10px currentColor;
+  opacity: .55;
+}
+.life-particle:nth-child(odd), .life-support .life-particle { color: #a6efd0; }
+.life-reveal {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  min-height: 44px;
+  margin-top: 1rem;
+  border: 1px solid #c0eaff70;
+  border-radius: .65rem;
+  padding: .4rem .8rem;
+  font-weight: 700;
+  background: #08183260;
+  color: white;
+}
+.life-reveal:hover, .life-reveal[aria-expanded='true'] { background: #173e56; }
+.life-reveal:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+.life-copy .life-note {
+  padding: .7rem 1rem;
+  border: 1px solid #c0eaff40;
+  border-radius: .75rem;
+  background: #081832a0;
+  font-size: 1rem;
+}
+.life-scroll-progress {
+  display: none;
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 10;
+  height: 3px;
+  background: linear-gradient(90deg, #42bfff, #a6efd0);
+  transform-origin: left center;
+  pointer-events: none;
+}
+
+@keyframes life-particle-float {
+  from { translate: -9px 12px; opacity: .35; }
+  to { translate: 12px -20px; opacity: .8; }
+}
+@keyframes life-orbit-sway { to { rotate: 20deg; } }
+@keyframes life-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes life-reveal-note { from { opacity: 0; transform: translateY(.4rem); } }
+@media (prefers-reduced-motion: no-preference) {
+  .life-particle { animation: life-particle-float var(--period) ease-in-out var(--delay) infinite alternate; }
+  .life-orbit { animation: life-orbit-sway 15s ease-in-out infinite alternate; }
+  .life-orbit:nth-child(2) { animation-direction: alternate-reverse; }
+  .life-note:not([hidden]) { animation: life-reveal-note 220ms ease-out both; }
+  @supports (animation-timeline: scroll()) {
+    .life-scroll-progress {
+      display: block;
+      animation: life-progress linear both;
+      animation-timeline: scroll(root block);
+    }
+  }
+}
