@@ -1,5 +1,5 @@
 import { neon } from '@neondatabase/serverless';
-import { sections } from '../src/lib/check-in-fields';
+import { sections } from '../src/lib/check-in-fields.ts';
 
 const maxBytes = 24000;
 const fields = sections.flatMap(section => section.fields);
