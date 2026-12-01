@@ -22,3 +22,16 @@ through the database console with access limited to authorized staff.
 Run `npm ci` and `npm run dev` for the interface. Use `vercel dev` with a
 configured test database to exercise the API locally. `npm run build` builds
 the production frontend.
+
+## Leader dashboard
+
+1. Run `database/leader-dashboard.sql` on the same Neon database after the original schema.
+2. Create a Google OAuth **Web application** client with authorized redirect URI
+   `https://youth-welfare.vercel.app/api/leaders?action=callback`.
+   If the Google consent screen is in testing, add the approved account as a test user.
+3. Set the server-only Production variables `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+   `LEADER_SESSION_SECRET` (at least 32 characters, generate with `openssl rand -hex 32`),
+   and `LEADER_EMAILS` (comma-separated approved Google email addresses).
+   For a custom hostname, set `LEADER_ORIGIN` to its HTTPS origin and update the redirect URI.
+4. Redeploy and open `/leaders`. Verify an approved account can read and edit a
+   fictional submission and an unapproved account cannot access the API.

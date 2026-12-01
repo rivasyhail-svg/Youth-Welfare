@@ -1,4 +1,13 @@
 {
   "framework": "vite",
-  "rewrites": [{ "source": "/check-in", "destination": "/index.html" }]
+  "rewrites": [
+    {
+      "source": "/check-in",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/leaders",
+      "destination": "/index.html"
+    }
+  ]
 }
