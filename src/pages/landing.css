@@ -105,3 +105,64 @@
   .life-scene { min-height: 0; }
   .life-copy .life-scroll-cue { display: none; }
 }
+
+/* Move artwork and copy separately as each scene enters and leaves the viewport. */
+@keyframes life-scene-enter {
+  from { opacity: .35; transform: translateY(3rem) scale(.94); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes life-scene-leave {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: .25; transform: translateY(-3rem) scale(.96); }
+}
+@keyframes life-art-travel {
+  from { translate: -16% 2rem; opacity: .35; }
+  to { translate: 0 0; opacity: 1; }
+}
+@keyframes life-horizon {
+  from { transform: scaleX(.12); opacity: .3; }
+  to { transform: scaleX(1); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .life-scene:not(.life-opening)::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 2px;
+      pointer-events: none;
+      background: linear-gradient(90deg, transparent, #78d5ff, #a6efd0, transparent);
+      animation: life-horizon linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 80%;
+    }
+    .life-scene > .life-copy {
+      animation: life-scene-enter linear both, life-scene-leave linear forwards;
+      animation-timeline: view(), view();
+      animation-range: entry 0% cover 35%, exit 15% exit 100%;
+    }
+    .life-opening > .life-copy {
+      animation: life-scene-leave linear forwards;
+      animation-timeline: view();
+      animation-range: exit 15% exit 100%;
+    }
+    .life-final > .life-copy {
+      animation: life-scene-enter linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 35%;
+    }
+    .life-art {
+      animation: life-art-travel linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 42%;
+    }
+    .life-opening-art {
+      animation: life-scene-leave linear forwards;
+      animation-timeline: view();
+      animation-range: exit 5% exit 100%;
+    }
+  }
+}
