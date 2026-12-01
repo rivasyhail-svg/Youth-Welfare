@@ -86,7 +86,7 @@ export default function Leaders() {
   return (
     <main className="min-h-screen bg-[#f5f7f2] px-4 py-8 text-[#17382c] sm:px-8">
       <div className="mx-auto max-w-5xl space-y-5">
-        <Link to="/" className="font-semibold hover:underline">LifeGen Youth Welfare</Link>
+        <Link to="/" className="inline-flex items-center gap-2 font-semibold hover:underline"><img src="/lifegen-youth-welfare.png" alt="" width={52} height={52} className="h-12 w-12 shrink-0 object-contain" /> LifeGen Youth Welfare</Link>
         <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-[#17382c] p-7 text-white">
           <h1 className="text-3xl font-bold">Leader dashboard</h1>
           {rows && <button type="button" disabled={busy} className="rounded-lg border border-white px-4 py-2" onClick={async () => {

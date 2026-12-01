@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, ChevronDown, CircleCheck, GraduationCap, HeartHandshake, ShieldCheck, Sprout, UserRound } from 'lucide-react';
+import { Check, ChevronDown, CircleCheck, GraduationCap, HeartHandshake, ShieldCheck, UserRound } from 'lucide-react';
 
 import { sections } from '@/lib/check-in-fields';
 
@@ -61,7 +61,7 @@ export default function CheckIn() {
       <header className="border-b border-[#dee7dc] bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-8">
           <Link to="/" className="inline-flex items-center gap-2.5 font-bold hover:underline">
-            <span className="rounded-lg bg-[#e5eee2] p-2"><Sprout aria-hidden="true" size={21} /></span>
+            <img src="/lifegen-youth-welfare.png" alt="" width={52} height={52} className="h-12 w-12 shrink-0 object-contain" />
             LifeGen Youth Welfare
           </Link>
           <Link to="/" className="rounded-lg px-2 py-2 text-sm font-semibold hover:bg-[#eff4ed]">Home</Link>

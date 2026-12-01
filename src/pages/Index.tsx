@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom';
-import { HeartHandshake, Sprout } from 'lucide-react';
+import { HeartHandshake } from 'lucide-react';
 
 export default function Index() {
   return (
     <main className="min-h-screen bg-[#f5f7f2] px-5 py-8 text-[#17382c] sm:px-8">
       <div className="mx-auto max-w-4xl space-y-6">
         <header className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2 font-bold"><Sprout aria-hidden="true" /> LifeGen Youth Welfare</div>
+          <div className="flex items-center gap-2 font-bold"><img src="/lifegen-youth-welfare.png" alt="" width={52} height={52} className="h-12 w-12 shrink-0 object-contain" /> LifeGen Youth Welfare</div>
           <Link to="/leaders" className="rounded-lg border border-[#bacbc1] bg-white px-4 py-2 font-semibold">Leader sign-in</Link>
         </header>
         <section className="rounded-3xl bg-[#17382c] p-7 text-white sm:p-12">
