@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'rea
 import { Link, useSearchParams } from 'react-router-dom';
 import { downloadLeaderCsv, printLeaderReport, recordLeaderActivity } from '@/lib/leader-export';
 import { sections } from '@/lib/check-in-fields';
-import { ArrowLeft, ArrowDownUp, Archive, BarChart3, Bell, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, ClipboardList, Clock, Download, FileText, House, GraduationCap, History, Layers, List, MoreHorizontal, Search, Send, LockKeyhole, LogOut, ChevronsLeft, ChevronsRight, RefreshCw, UserRound } from 'lucide-react';
+import { ArrowLeft, ArrowDownUp, Archive, BarChart3, Bell, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, ClipboardList, Clock, Download, FileText, House, GraduationCap, History, Layers, List, Menu, MoreHorizontal, Search, Send, LockKeyhole, LogOut, ChevronsLeft, ChevronsRight, RefreshCw, UserRound, X } from 'lucide-react';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { leaderToast } from '@/lib/leader-toast';
 import LeaderProfilePhoto from '@/components/LeaderProfilePhoto';
@@ -96,6 +96,7 @@ export default function Leaders() {
   const [loadedRequest, setLoadedRequest] = useState('');
   const [reload, setReload] = useState(0);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
   const [analyticsSection, setAnalyticsSection] = useState<AnalyticsSection>('Overview');
   const [view, setView] = useState<'submissions' | 'summary' | 'export' | 'system' | 'users' | 'audit'>('submissions');
@@ -110,10 +111,37 @@ export default function Leaders() {
   const [busy, setBusy] = useState(false);
   const queueControls = useRef<HTMLDivElement | null>(null);
   const activeRow = useRef<HTMLElement | null>(null);
+  const accountMenu = useRef<HTMLDetailsElement>(null);
+  const mobileMenuButton = useRef<HTMLButtonElement | null>(null);
+  const mobileCloseButton = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
+
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const desktopMedia = window.matchMedia('(min-width: 768px)');
+    const handleMediaChange = (event: MediaQueryListEvent) => {
+      if (event.matches) setMobileNavOpen(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileNavOpen(false);
+        window.requestAnimationFrame(() => mobileMenuButton.current?.focus());
+      }
+    };
+    desktopMedia.addEventListener('change', handleMediaChange);
+    window.addEventListener('keydown', handleKeyDown);
+    window.requestAnimationFrame(() => mobileCloseButton.current?.focus());
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      desktopMedia.removeEventListener('change', handleMediaChange);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [mobileNavOpen]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => { setSearchTerm(search.trim()); setPage(1); }, 250);
@@ -220,6 +248,7 @@ export default function Leaders() {
       setMessage('');
       setView('submissions');
       setSelected(result.row);
+      setMobileNavOpen(false);
       if (notificationsMenu.current) notificationsMenu.current.open = false;
     } catch (error) {
       leaderToast.error(error instanceof Error ? error.message : 'Could not open this check-in.');
@@ -231,6 +260,7 @@ export default function Leaders() {
   function openNotificationUsers(email = '') {
     setAccountSearch(email);
     setView('users');
+    setMobileNavOpen(false);
     if (notificationsMenu.current) notificationsMenu.current.open = false;
     window.scrollTo(0, 0);
   }
@@ -287,6 +317,7 @@ export default function Leaders() {
   const canExportSubmissions = !exporting && !loading && customDates.start !== 'pending' && search.trim() === searchTerm && exportCount > 0;
 
   function openExport() {
+    setMobileNavOpen(false);
     if (view === 'export') return;
     setExportScope(view === 'summary' ? analyticsSection : 'submissions');
     setSubmissionScope(selection.length ? 'selected' : 'current');
@@ -384,10 +415,30 @@ export default function Leaders() {
     <main id="main-content" className={`flex-1 ${rows ? `analytics-workspace ${view === 'submissions' ? 'submission-workspace' : ''} ${sidebarCollapsed ? 'sidebar-collapsed' : ''}` : ''} ${view === 'users' ? 'bg-[#f3f2fa]' : 'bg-[#f4f6f8]'} px-3 py-4 text-slate-900 sm:px-6 sm:py-6`}>
       <div className="mx-auto grid max-w-[96rem] items-start gap-4 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-x-6">
         <header className="workspace-header flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4 lg:col-span-2">
+          {rows && <button ref={mobileMenuButton} type="button" className="mobile-nav-trigger"
+            aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileNavOpen} aria-controls="leader-workspace-nav"
+            onClick={() => {
+              if (notificationsMenu.current) notificationsMenu.current.open = false;
+              if (accountMenu.current) accountMenu.current.open = false;
+              setMobileNavOpen(open => !open);
+            }}>
+            <Menu size={24} aria-hidden="true" />
+          </button>}
+          {rows && <Link to="/#top" aria-label="LifeGen Youth Welfare home" className="mobile-header-brand"
+            onClick={() => setMobileNavOpen(false)}>
+            <img src="/lgyw-logo.webp" alt="" width={125} height={40} />
+          </Link>}
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Leader dashboard</h1>
           {rows && <div className="workspace-actions">
             <details className="workspace-notifications" ref={notificationsMenu}
-              onToggle={event => { if (event.currentTarget.open) setNotificationRefresh(value => value + 1); }}
+              onToggle={event => {
+                if (event.currentTarget.open) {
+                  setNotificationRefresh(value => value + 1);
+                  setMobileNavOpen(false);
+                  if (accountMenu.current) accountMenu.current.open = false;
+                }
+              }}
               onKeyDown={event => {
                 if (event.key !== 'Escape' || !event.currentTarget.open) return;
                 event.currentTarget.open = false;
@@ -417,6 +468,7 @@ export default function Leaders() {
                         clearFilters();
                         quickStatus('New');
                         setView('submissions');
+                        setMobileNavOpen(false);
                         if (notificationsMenu.current) notificationsMenu.current.open = false;
                         window.scrollTo(0, 0);
                       }}><span>New form submissions</span><strong>{notifications.newSubmissions}</strong></button>
@@ -431,7 +483,14 @@ export default function Leaders() {
                 ) : <p className="text-xs text-slate-600" role="status">{notificationError ? 'Notifications are unavailable.' : notifications ? 'No new notifications.' : 'Loading notifications…'}</p>}
               </div>
             </details>
-            <details className="workspace-account" onKeyDown={event => {
+            <details className="workspace-account" ref={accountMenu}
+              onToggle={event => {
+                if (event.currentTarget.open) {
+                  setMobileNavOpen(false);
+                  if (notificationsMenu.current) notificationsMenu.current.open = false;
+                }
+              }}
+              onKeyDown={event => {
               if (event.key !== 'Escape' || !event.currentTarget.open) return;
               event.currentTarget.open = false;
               event.currentTarget.querySelector('summary')?.focus();
@@ -456,6 +515,7 @@ export default function Leaders() {
             try {
               const response = await fetch(api + '?action=logout', { method: 'POST' });
               if (!response.ok) throw new Error();
+              setMobileNavOpen(false);
               setRows(null);
               setProfile(null);
               setSelected(null);
@@ -467,14 +527,28 @@ export default function Leaders() {
         </header>
         {message && !selected && <p role="status" className={'rounded-xl bg-white p-4 lg:col-span-2'}>{message}</p>}
         {!rows && !requiresLogin && !message && <p role="status">Checking leader access…</p>}
-        {rows && <nav aria-label="Leader workspace" className="workspace-nav flex flex-wrap gap-1 rounded-2xl border border-slate-200 bg-white p-2 lg:sticky lg:top-24 lg:flex-col">
+        {rows && <div className="mobile-nav-backdrop" data-open={mobileNavOpen} aria-hidden="true"
+          onClick={() => {
+            setMobileNavOpen(false);
+            window.requestAnimationFrame(() => mobileMenuButton.current?.focus());
+          }} />}
+        {rows && <nav id="leader-workspace-nav" aria-label="Leader workspace" data-mobile-open={mobileNavOpen}
+          className="workspace-nav flex flex-wrap gap-1 rounded-2xl border border-slate-200 bg-white p-2 lg:sticky lg:top-24 lg:flex-col">
           <div className="sidebar-header">
-            <div className="sidebar-brand-row" ref={node => { if (node) node.inert = sidebarCollapsed; }}
-              aria-hidden={sidebarCollapsed || undefined}>
-              <Link to="/" aria-label="LifeGen Youth Welfare home">
+            <div className="sidebar-brand-row" ref={node => { if (node) node.inert = sidebarCollapsed && !mobileNavOpen; }}
+              aria-hidden={(sidebarCollapsed && !mobileNavOpen) || undefined}>
+              <Link to="/" aria-label="LifeGen Youth Welfare home" onClick={() => setMobileNavOpen(false)}>
                 <img src="/lgyw-logo.webp" alt="" />
               </Link>
             </div>
+            <button ref={mobileCloseButton} type="button" className="mobile-nav-close"
+              aria-label="Close navigation menu"
+              onClick={() => {
+                setMobileNavOpen(false);
+                window.requestAnimationFrame(() => mobileMenuButton.current?.focus());
+              }}>
+              <X size={22} aria-hidden="true" />
+            </button>
             <button type="button" className="sidebar-header-control sidebar-toggle"
               aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
@@ -483,7 +557,7 @@ export default function Leaders() {
               {sidebarCollapsed ? <ChevronsRight size={18} aria-hidden="true" /> : <ChevronsLeft size={18} aria-hidden="true" />}
             </button>
             <Link to="/" className="sidebar-header-control sidebar-public-link"
-              title="LGYW Side">
+              title="LGYW Side" onClick={() => setMobileNavOpen(false)}>
               <House size={18} aria-hidden="true" />
               <span className="sidebar-item-label">LGYW Side</span>
             </Link>
@@ -495,13 +569,22 @@ export default function Leaders() {
             onClick={() => {
               setView('submissions');
               if (window.matchMedia('(max-width: 1023px)').matches) setAnalyticsOpen(false);
+              setMobileNavOpen(false);
+              window.scrollTo(0, 0);
             }}>
             <ClipboardList size={17} aria-hidden="true" /> <span className="sidebar-item-label">Dashboard</span>
           </button>
           <div className="min-w-0">
             <button type="button" aria-expanded={analyticsOpen} aria-controls="analytics-views" title="Response Analytics" data-active={view === 'summary'}
               className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-slate-600 hover:bg-slate-50"
-              onClick={() => { if (sidebarCollapsed) { setSidebarCollapsed(false); setAnalyticsOpen(true); } else setAnalyticsOpen(open => !open); }}>
+              onClick={() => {
+                if (sidebarCollapsed && window.matchMedia('(min-width: 1024px)').matches) {
+                  setSidebarCollapsed(false);
+                  setAnalyticsOpen(true);
+                } else {
+                  setAnalyticsOpen(open => !open);
+                }
+              }}>
               <BarChart3 size={17} className="shrink-0" aria-hidden="true" /> <span className="sidebar-item-label">Response Analytics</span>
               <ChevronDown size={15} aria-hidden="true" className={`analytics-chevron ml-auto shrink-0 ${analyticsOpen ? 'rotate-180' : ''}`} />
             </button>
@@ -516,6 +599,7 @@ export default function Leaders() {
                         setAnalyticsSection(label);
                         setView('summary');
                         if (window.matchMedia('(max-width: 1023px)').matches) setAnalyticsOpen(false);
+                        setMobileNavOpen(false);
                         window.scrollTo(0, 0);
                       }}>
                       {label}
@@ -537,16 +621,17 @@ export default function Leaders() {
           </button>}
           {profile && <button type="button" aria-pressed={view === 'audit'} title="Audit Log"
             className="inline-flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50"
-            onClick={() => { setView('audit'); window.scrollTo(0, 0); }}>
+            onClick={() => { setView('audit'); setMobileNavOpen(false); window.scrollTo(0, 0); }}>
             <History size={17} aria-hidden="true" /> <span className="sidebar-item-label">Audit Log</span>
           </button>}
           {profile?.canAccessSystem && <button type="button" aria-pressed={view === 'system'} title="System"
             className="inline-flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50"
-            onClick={() => { setView('system'); window.scrollTo(0, 0); }}>
+            onClick={() => { setView('system'); setMobileNavOpen(false); window.scrollTo(0, 0); }}>
             <Archive size={17} aria-hidden="true" /> <span className="sidebar-item-label">System</span>
           </button>}
           </div>
           </div>
+          <div className="mobile-drawer-artwork" aria-hidden="true" />
         </nav>}
         {rows && profile && view === 'users' && <section className="submission-dashboard workspace-view-enter min-w-0 space-y-4" aria-labelledby="users-title">
           <div className="analytics-heading flex items-center gap-3">
