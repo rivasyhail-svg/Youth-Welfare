@@ -1,5 +1,5 @@
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { ChevronDown, Facebook, LockKeyhole } from 'lucide-react';
+import { Link, Outlet, useLocation } from 'react-router-dom';
+import { ChevronDown, Facebook } from 'lucide-react';
 
 const navigation = [
   { title: 'Who we are', panel: 'bg-[#6a0172]', groups: [{ links: [['Our mission', '#testimony-title'], ['Our community', '#community'], ['Our impact', '#impact']] }] },
@@ -23,8 +23,8 @@ export default function PortalLayout() {
           <Link to="/#top" aria-label="LifeGen Youth Welfare home" className="flex items-center gap-2 text-sm font-bold sm:text-base">
             <img src="/lgyw-logo.webp" alt="" width={125} height={40} className="h-9 w-auto object-contain sm:h-10" />
           </Link>
-          <div className="flex w-full flex-col gap-1 sm:w-auto sm:items-end">
-            {publicPage && (
+          {publicPage && (
+            <div className="flex w-full flex-col gap-1 sm:w-auto sm:items-end">
               <div aria-label="Social media" className="flex items-center gap-3 self-end">
                 <span className="border-r-2 border-[#fbbb02] pr-3 text-xs font-bold uppercase tracking-widest text-[#101b21]">Latest</span>
                 <a href="https://www.facebook.com/LifeGen14" target="_blank" rel="noopener noreferrer"
@@ -32,48 +32,43 @@ export default function PortalLayout() {
                   <Facebook size={21} aria-hidden="true" />
                 </a>
               </div>
-            )}
-            <nav aria-label="Portal navigation" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[#101b21] sm:gap-x-5">
-              {publicPage && navigation.map(({ title, panel, groups }) => (
-                <details key={title} name="lifegen-navigation" className="group relative"
-                  onPointerEnter={event => {
-                    if (event.pointerType === 'mouse') event.currentTarget.open = true;
-                  }}
-                  onPointerLeave={event => {
-                    if (event.pointerType === 'mouse' && !event.currentTarget.contains(document.activeElement)) event.currentTarget.open = false;
-                  }}
-                  onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false; }}
-                  onKeyDown={event => {
-                    if (event.key === 'Escape' && event.currentTarget.open) {
-                      event.currentTarget.open = false;
-                      event.currentTarget.querySelector('summary')?.focus();
-                    }
-                  }}>
-                  <summary className="flex min-h-10 cursor-pointer list-none items-center gap-1.5 font-heading text-xs font-bold uppercase tracking-wide hover:text-[#805500] [&::-webkit-details-marker]:hidden sm:text-base">
-                    {title}<ChevronDown size={15} aria-hidden="true" className="group-open:rotate-180" />
-                  </summary>
-                  <div className={'fixed inset-x-4 z-30 grid max-h-[55svh] gap-5 overflow-auto border-t-2 border-white/25 p-4 text-white shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full ' + panel + (groups.length > 1 ? ' sm:w-[28rem] sm:grid-cols-2' : ' sm:w-56')}>
-                    {groups.map(({ heading, links }) => (
-                      <div key={heading ?? title}>
-                        {heading && <p className="mb-1 border-b border-white/40 px-2 pb-2 text-xs font-bold uppercase tracking-widest">{heading}</p>}
-                        <ul>
-                          {links.map(([label, href]) => (
-                            <li key={href}><a href={href} onClick={event => { const menu = event.currentTarget.closest('details'); if (menu) menu.open = false; }}
-                              className="block px-2 py-3 font-heading text-sm font-semibold uppercase tracking-wide hover:bg-white/15 focus-visible:bg-white/15">{label}</a></li>
-                          ))}
-                        </ul>
-                      </div>
-                    ))}
-                  </div>
-                </details>
-              ))}
-              {!publicPage && <NavLink to="/leaders" className={({ isActive }) =>
-                'inline-flex min-h-10 items-center gap-2 rounded-md border px-3 py-2 text-xs font-bold sm:text-sm ' +
-                (isActive ? 'border-[#24543f] bg-[#e4efe4]' : 'border-[#d9e4da] hover:border-[#fbbb02] hover:bg-[#fff8e4]')}>
-                <LockKeyhole size={15} aria-hidden="true" /> Leader access
-              </NavLink>}
-            </nav>
-          </div>
+              <nav aria-label="Portal navigation" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[#101b21] sm:gap-x-5">
+                {navigation.map(({ title, panel, groups }) => (
+                  <details key={title} name="lifegen-navigation" className="group relative"
+                    onPointerEnter={event => {
+                      if (event.pointerType === 'mouse') event.currentTarget.open = true;
+                    }}
+                    onPointerLeave={event => {
+                      if (event.pointerType === 'mouse' && !event.currentTarget.contains(document.activeElement)) event.currentTarget.open = false;
+                    }}
+                    onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false; }}
+                    onKeyDown={event => {
+                      if (event.key === 'Escape' && event.currentTarget.open) {
+                        event.currentTarget.open = false;
+                        event.currentTarget.querySelector('summary')?.focus();
+                      }
+                    }}>
+                    <summary className="flex min-h-10 cursor-pointer list-none items-center gap-1.5 font-heading text-xs font-bold uppercase tracking-wide hover:text-[#805500] [&::-webkit-details-marker]:hidden sm:text-base">
+                      {title}<ChevronDown size={15} aria-hidden="true" className="group-open:rotate-180" />
+                    </summary>
+                    <div className={'fixed inset-x-4 z-30 grid max-h-[55svh] gap-5 overflow-auto border-t-2 border-white/25 p-4 text-white shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full ' + panel + (groups.length > 1 ? ' sm:w-[28rem] sm:grid-cols-2' : ' sm:w-56')}>
+                      {groups.map(({ heading, links }) => (
+                        <div key={heading ?? title}>
+                          {heading && <p className="mb-1 border-b border-white/40 px-2 pb-2 text-xs font-bold uppercase tracking-widest">{heading}</p>}
+                          <ul>
+                            {links.map(([label, href]) => (
+                              <li key={href}><a href={href} onClick={event => { const menu = event.currentTarget.closest('details'); if (menu) menu.open = false; }}
+                                className="block px-2 py-3 font-heading text-sm font-semibold uppercase tracking-wide hover:bg-white/15 focus-visible:bg-white/15">{label}</a></li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                ))}
+              </nav>
+            </div>
+          )}
         </div>
       </header>
       <Outlet />
