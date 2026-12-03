@@ -717,14 +717,34 @@
 }
 
 @media screen and (max-width: 1023px) {
+  html:has(.analytics-workspace),
+  body:has(.analytics-workspace) {
+    overscroll-behavior-y: none;
+    background-color: #101b21;
+  }
+
+  #top:has(.analytics-workspace) {
+    min-height: 100dvh;
+    overflow-x: clip;
+  }
+
   #top:has(.analytics-workspace) > header { display: none; }
+
+  #top:has(.analytics-workspace) > footer {
+    flex-shrink: 0;
+    margin-top: auto;
+    width: 100%;
+    position: relative;
+  }
 
   main.analytics-workspace {
     --mobile-header-height: 3.75rem;
+    flex: 1 0 auto;
     padding-top: calc(var(--mobile-header-height) + .85rem);
     overflow-x: clip;
   }
 
+  .analytics-workspace > div { grid-template-columns: minmax(0, 1fr); }
   .analytics-workspace > div > * { min-width: 0; }
 
   .analytics-workspace .workspace-header {
