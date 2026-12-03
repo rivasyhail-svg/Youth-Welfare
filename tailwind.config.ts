@@ -70,8 +70,8 @@ export default {
 				}
 			},
 			fontFamily: {
-				sans: ['Inter', 'system-ui', 'sans-serif'],
-				heading: ['Space Grotesk', 'Inter', 'system-ui', 'sans-serif'],
+				sans: ['DM Sans', 'system-ui', 'sans-serif'],
+				heading: ['Jost', 'DM Sans', 'system-ui', 'sans-serif'],
 			},
 			boxShadow: {
 				'soft': '0 4px 20px hsl(var(--shadow-soft))',
