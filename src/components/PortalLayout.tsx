@@ -42,76 +42,118 @@ function PublicHeaderNav() {
 
   return (
     <nav aria-label="Portal navigation" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[#101b21] sm:gap-x-5">
-      {navigation.map(item => (
-        <div key={item.id} className="inline-flex items-center gap-1">
-          {item.mode === 'link' ? (
-            <NavDestinationLink
-              targetType={item.targetType ?? 'section'}
-              target={item.target ?? '#top'}
-              className="flex min-h-10 items-center gap-1.5 font-heading text-xs font-bold uppercase tracking-wide hover:text-[#805500] sm:text-base"
+      {navigation.map(item => {
+        const panelHex = getPanelHex(item.panel);
+        if (item.mode === 'link') {
+          return (
+            <div key={item.id} className="inline-flex items-center gap-1">
+              <NavDestinationLink
+                targetType={item.targetType ?? 'section'}
+                target={item.target ?? '#top'}
+                className="flex min-h-10 items-center gap-1.5 font-heading text-xs font-bold uppercase tracking-wide hover:text-[#805500] sm:text-base"
+              >
+                {item.title}
+              </NavDestinationLink>
+              {editing && (
+                <button
+                  type="button"
+                  onClick={() => openEditor(item.id)}
+                  aria-label={`Edit ${item.title} menu`}
+                  title={`Edit ${item.title} menu`}
+                  className="inline-flex size-6 items-center justify-center rounded-md bg-violet-700 text-white hover:bg-violet-800"
+                >
+                  <Pencil size={12} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          );
+        }
+
+        return (
+          <details
+            key={item.id}
+            name="lifegen-navigation"
+            style={{ '--nav-panel': panelHex } as React.CSSProperties}
+            className="group relative"
+            onPointerEnter={event => {
+              if (event.pointerType === 'mouse') event.currentTarget.open = true;
+            }}
+            onPointerLeave={event => {
+              if (event.pointerType === 'mouse' && !event.currentTarget.contains(document.activeElement)) event.currentTarget.open = false;
+            }}
+            onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false; }}
+            onKeyDown={event => {
+              if (event.key === 'Escape' && event.currentTarget.open) {
+                event.currentTarget.open = false;
+                event.currentTarget.querySelector('summary')?.focus();
+              }
+            }}
+          >
+            <summary className="flex min-h-10 cursor-pointer list-none items-center gap-1.5 font-heading text-xs font-bold uppercase tracking-wide hover:text-[#805500] [&::-webkit-details-marker]:hidden sm:text-base">
+              {item.title}<ChevronDown size={15} aria-hidden="true" className="group-open:rotate-180" />
+              {editing && (
+                <button
+                  type="button"
+                  onClick={event => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    openEditor(item.id);
+                  }}
+                  aria-label={`Edit ${item.title} menu`}
+                  title={`Edit ${item.title} menu`}
+                  className="ml-0.5 inline-flex size-6 items-center justify-center rounded-md bg-violet-700 text-white hover:bg-violet-800"
+                >
+                  <Pencil size={12} aria-hidden="true" />
+                </button>
+              )}
+            </summary>
+            <div
+              style={{ backgroundColor: panelHex }}
+              className={'fixed inset-x-4 z-30 grid max-h-[55svh] gap-5 overflow-auto border-t-2 border-white/25 p-4 text-white shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full' + (item.groups.length > 1 ? ' sm:w-[28rem] sm:grid-cols-2' : ' sm:w-56')}
             >
-              {item.title}
-            </NavDestinationLink>
-          ) : (
-            <details name="lifegen-navigation" className="group relative"
-              onPointerEnter={event => {
-                if (event.pointerType === 'mouse') event.currentTarget.open = true;
-              }}
-              onPointerLeave={event => {
-                if (event.pointerType === 'mouse' && !event.currentTarget.contains(document.activeElement)) event.currentTarget.open = false;
-              }}
-              onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false; }}
-              onKeyDown={event => {
-                if (event.key === 'Escape' && event.currentTarget.open) {
-                  event.currentTarget.open = false;
-                  event.currentTarget.querySelector('summary')?.focus();
-                }
-              }}>
-              <summary className="flex min-h-10 cursor-pointer list-none items-center gap-1.5 font-heading text-xs font-bold uppercase tracking-wide hover:text-[#805500] [&::-webkit-details-marker]:hidden sm:text-base">
-                {item.title}<ChevronDown size={15} aria-hidden="true" className="group-open:rotate-180" />
-              </summary>
-              <div
-                style={{ backgroundColor: getPanelHex(item.panel) }}
-                className={'fixed inset-x-4 z-30 grid max-h-[55svh] gap-5 overflow-auto border-t-2 border-white/25 p-4 text-white shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full' + (item.groups.length > 1 ? ' sm:w-[28rem] sm:grid-cols-2' : ' sm:w-56')}>
-                {item.groups.map(group => (
-                  <div key={group.id}>
-                    {group.heading && <p className="mb-1 border-b border-white/40 px-2 pb-2 text-xs font-bold uppercase tracking-widest">{group.heading}</p>}
-                    <ul>
-                      {group.links.map(link => (
-                        <li key={link.id}>
-                          <NavDestinationLink
-                            targetType={link.targetType}
-                            target={link.target}
-                            onNavigate={() => {
-                              document.querySelectorAll<HTMLDetailsElement>('details[name="lifegen-navigation"]').forEach(menu => {
-                                menu.open = false;
-                              });
-                            }}
-                            className="block px-2 py-3 font-heading text-sm font-semibold uppercase tracking-wide hover:bg-white/15 focus-visible:bg-white/15"
-                          >
-                            {link.label}
-                          </NavDestinationLink>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            </details>
-          )}
-          {editing && (
-            <button
-              type="button"
-              onClick={() => openEditor(item.id)}
-              aria-label={`Edit ${item.title} menu`}
-              title={`Edit ${item.title} menu`}
-              className="inline-flex size-6 items-center justify-center rounded-md bg-violet-700 text-white hover:bg-violet-800"
-            >
-              <Pencil size={12} aria-hidden="true" />
-            </button>
-          )}
-        </div>
-      ))}
+              {item.groups.map(group => (
+                <div key={group.id}>
+                  {group.heading && <p className="mb-1 border-b border-white/40 px-2 pb-2 text-xs font-bold uppercase tracking-widest">{group.heading}</p>}
+                  <ul>
+                    {group.links.map(link => (
+                      <li key={link.id}>
+                        <NavDestinationLink
+                          targetType={link.targetType}
+                          target={link.target}
+                          onNavigate={() => {
+                            document.querySelectorAll<HTMLDetailsElement>('details[name="lifegen-navigation"]').forEach(menu => {
+                              menu.open = false;
+                            });
+                          }}
+                          className="block px-2 py-3 font-heading text-sm font-semibold uppercase tracking-wide hover:bg-white/15 focus-visible:bg-white/15"
+                        >
+                          {link.label}
+                        </NavDestinationLink>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+              {editing && (
+                <div className={item.groups.length > 1 ? 'border-t border-white/25 pt-3 sm:col-span-2' : 'border-t border-white/25 pt-3'}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      document.querySelectorAll<HTMLDetailsElement>('details[name="lifegen-navigation"]').forEach(menu => {
+                        menu.open = false;
+                      });
+                      openEditor(item.id);
+                    }}
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-white/15 px-3 py-2 text-xs font-bold uppercase tracking-wide text-white hover:bg-white/25"
+                  >
+                    <Pencil size={13} aria-hidden="true" /> Edit links &amp; pages
+                  </button>
+                </div>
+              )}
+            </div>
+          </details>
+        );
+      })}
       {editing && (
         <button
           type="button"

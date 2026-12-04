@@ -115,7 +115,7 @@ export function PublicCopyEditor({ children, enabled = true }: { children: React
       return;
     }
     const controller = new AbortController();
-    const options = { signal: controller.signal, cache: 'no-store' as const };
+    const options = { signal: controller.signal, cache: 'no-store' as const, credentials: 'same-origin' as const };
     Promise.all([
       fetch(api + 'publicCopy', options).then(async response => response.ok ? await response.json() : null).catch(() => null),
       fetch(api + 'publicCopyEditor', options).then(async response => response.ok ? await response.json() : null).catch(() => null),
@@ -126,7 +126,7 @@ export function PublicCopyEditor({ children, enabled = true }: { children: React
       const parsedNav = sanitizeNavigation(values?.navigation);
       setCustomNavigation(parsedNav);
       setPages(sanitizePagesMap(values?.pages));
-      setCanEdit(Boolean(values?.copy && authorized?.canEdit));
+      setCanEdit(Boolean(authorized?.canEdit));
       setEditorOnly(Boolean(authorized?.editorOnly));
       setLoaded(true);
     });
