@@ -8,6 +8,10 @@
     {
       "source": "/leaders",
       "destination": "/index.html"
+    },
+    {
+      "source": "/page/:slug",
+      "destination": "/index.html"
     }
   ]
 }

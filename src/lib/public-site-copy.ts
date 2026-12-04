@@ -7,3 +7,11 @@ export const publicCopyKeys = [
   ...[0, 1, 2].flatMap(id => [`community.${id}.title`, ...[0, 1].map(paragraph => `community.${id}.${paragraph}`)]),
   ...[0, 1, 2, 3].map(id => `actions.${id}.title`),
 ];
+
+export const publicImageKeys = [
+  ...Array.from({ length: 16 }, (_, index) => `hero.photo.${index}`),
+  'mission.photo',
+  ...['education', 'mentoring', 'leadership'].map(id => `support.${id}.photo`),
+  ...[0, 1, 2, 3, 4].map(id => `impact.${id}.photo`),
+  ...[0, 1, 2].map(id => `community.${id}.photo`),
+];

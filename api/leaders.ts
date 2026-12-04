@@ -2,13 +2,20 @@ import { createHash, createHmac, randomBytes, scrypt, timingSafeEqual } from 'no
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { neon } from '@neondatabase/serverless';
 import { schemaPackage } from '../database/schema-package.js';
-import { publicCopyKeys } from '../src/lib/public-site-copy.js';
+import { publicCopyKeys, publicImageKeys } from '../src/lib/public-site-copy.js';
+import { customPagePhotoKeyPattern, pageSlugPattern, sanitizeCustomPage, sanitizeNavigation, sanitizePagesMap } from '../src/lib/public-site-navigation.js';
 import { sections } from '../src/lib/check-in-fields.js';
 
 const publicEditors = new Set(['rivasyhail@gmail.com', 'jobmatthewbernardo@gmail.com']);
 const systemOwner = 'jobmatthewbernardo@gmail.com';
 
 const validLeaderEmail = (email: string) => email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+
+const validPublicImage = (value: unknown): value is string => typeof value === 'string' && value.length <= 700000 && (
+  /^data:image\/webp;base64,UklGR[A-Za-z0-9+/]+={0,2}$/.test(value) ||
+  /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(value) ||
+  /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+={0,2}$/.test(value)
+);
 
 const passwordKey = (password: string, salt: string) => new Promise<Buffer>((resolve, reject) => {
   scrypt(password, salt, 64, { N: 131072, r: 8, p: 1, maxmem: 160 * 1024 * 1024 },
@@ -81,8 +88,21 @@ export default async function leaders(req: IncomingMessage & { body?: unknown },
   if (req.method === 'GET' && action === 'publicCopy') {
     if (!DATABASE_URL) return reply(503, { error: 'Public site copy is unavailable.' });
     try {
-      const rows = await neon(DATABASE_URL)`SELECT key, value FROM youth_public_site_copy`;
-      return reply(200, { copy: Object.fromEntries(rows.map(({ key, value }) => [key, value])) });
+      const sql = neon(DATABASE_URL);
+      const [rows, imageRows, configRows] = await Promise.all([
+        sql`SELECT key, value FROM youth_public_site_copy`,
+        sql`SELECT key, value FROM youth_public_site_images`.catch(() => [] as { key: string; value: string }[]),
+        sql`SELECT key, value FROM youth_public_site_config WHERE key IN ('navigation', 'pages')`.catch(() => [] as { key: string; value: unknown }[]),
+      ]);
+      const config = Object.fromEntries(configRows.map(({ key, value }) => [key, value]));
+      const navigation = sanitizeNavigation(config.navigation);
+      const pages = sanitizePagesMap(config.pages);
+      return reply(200, {
+        copy: Object.fromEntries(rows.map(({ key, value }) => [key, value])),
+        images: Object.fromEntries(imageRows.map(({ key, value }) => [key, value])),
+        navigation,
+        pages,
+      });
     } catch {
       return reply(503, { error: 'Public site copy is unavailable.' });
     }
@@ -94,7 +114,7 @@ export default async function leaders(req: IncomingMessage & { body?: unknown },
 
   const cookies = Object.fromEntries((req.headers.cookie ?? '').split(';').map(item => item.trim().split('=', 2)));
   const callback = origin + '/api/leaders?action=callback';
-  const editorOnlyAction = action === 'publicCopyEditor' || action === 'publicCopyEditorLogout';
+  const editorOnlyAction = action === 'publicCopyEditor' || action === 'publicImageEditor' || action === 'publicNavigationEditor' || action === 'publicPageEditor' || action === 'publicCopyEditorLogout';
   const editorSessionSecret = 'public-editor:' + LEADER_SESSION_SECRET;
   const editorIdentity = editorOnlyAction ? unseal(cookies.public_editor, editorSessionSecret) : undefined;
   const sessionSecret = editorIdentity ? editorSessionSecret : 'session:' + LEADER_SESSION_SECRET;
@@ -302,6 +322,112 @@ export default async function leaders(req: IncomingMessage & { body?: unknown },
       SELECT key, value FROM saved`;
       if (!entry) return reply(409, { error: 'This text changed since you opened it. Reload the page and try again.' });
       return reply(200, { entry });
+    }
+    if (action === 'publicImageEditor') {
+      if (!publicEditors.has(session)) return reply(403, { error: 'You do not have public editing access.' });
+      if (req.method !== 'POST') return reply(405, { error: 'Method unavailable.' });
+      let body: { key?: unknown; value?: unknown } | null;
+      try {
+        body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body as typeof body;
+      } catch {
+        return reply(400, { error: 'Invalid photo update.' });
+      }
+      const key = body?.key;
+      const value = body?.value;
+      const validKey = typeof key === 'string' && (publicImageKeys.includes(key) || customPagePhotoKeyPattern.test(key));
+      if (!validKey || (value !== null && !validPublicImage(value))) {
+        return reply(400, { error: 'Choose a valid JPG, PNG, or WebP photo.' });
+      }
+      await sql`CREATE TABLE IF NOT EXISTS youth_public_site_images (
+        key text PRIMARY KEY,
+        value text NOT NULL CHECK (char_length(value) BETWEEN 1 AND 700000),
+        updated_at timestamptz NOT NULL DEFAULT now()
+      )`.catch(() => {});
+      if (value === null) {
+        await sql`DELETE FROM youth_public_site_images WHERE key = ${key}`;
+        await audit(sql, session, 'Reset public website photo', key);
+        return reply(200, { entry: { key, value: null } });
+      }
+      const [entry] = await sql`WITH saved AS (
+        INSERT INTO youth_public_site_images (key, value)
+        VALUES (${key}, ${value})
+        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+        RETURNING key, value
+      ), logged AS (
+        INSERT INTO youth_leader_audit (actor_email, event, reference)
+        SELECT ${session}, 'Updated public website photo', key FROM saved
+      )
+      SELECT key, value FROM saved`;
+      if (!entry) return reply(503, { error: 'Could not save this photo.' });
+      return reply(200, { entry });
+    }
+    if (action === 'publicNavigationEditor') {
+      if (!publicEditors.has(session)) return reply(403, { error: 'You do not have public editing access.' });
+      if (req.method !== 'POST') return reply(405, { error: 'Method unavailable.' });
+      let body: { navigation?: unknown } | null;
+      try {
+        body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body as typeof body;
+      } catch {
+        return reply(400, { error: 'Invalid navigation update.' });
+      }
+      await sql`CREATE TABLE IF NOT EXISTS youth_public_site_config (
+        key text PRIMARY KEY,
+        value jsonb NOT NULL,
+        updated_at timestamptz NOT NULL DEFAULT now()
+      )`.catch(() => {});
+      if (body?.navigation === null) {
+        await sql`DELETE FROM youth_public_site_config WHERE key = 'navigation'`;
+        await audit(sql, session, 'Reset public website navigation');
+        return reply(200, { navigation: null });
+      }
+      const clean = sanitizeNavigation(body?.navigation);
+      if (!clean) return reply(400, { error: 'Provide 1–6 valid menu items, each with valid links or destination.' });
+      await sql`INSERT INTO youth_public_site_config (key, value)
+        VALUES ('navigation', ${JSON.stringify(clean)}::jsonb)
+        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
+      await audit(sql, session, 'Updated public website navigation');
+      return reply(200, { navigation: clean });
+    }
+    if (action === 'publicPageEditor') {
+      if (!publicEditors.has(session)) return reply(403, { error: 'You do not have public editing access.' });
+      if (req.method !== 'POST') return reply(405, { error: 'Method unavailable.' });
+      let body: { op?: unknown; slug?: unknown; page?: unknown } | null;
+      try {
+        body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body as typeof body;
+      } catch {
+        return reply(400, { error: 'Invalid page update.' });
+      }
+      await sql`CREATE TABLE IF NOT EXISTS youth_public_site_config (
+        key text PRIMARY KEY,
+        value jsonb NOT NULL,
+        updated_at timestamptz NOT NULL DEFAULT now()
+      )`.catch(() => {});
+      const [existingRow] = await sql`SELECT value FROM youth_public_site_config WHERE key = 'pages'`.catch(() => [] as { value: unknown }[]);
+      const pages = sanitizePagesMap(existingRow?.value);
+
+      if (body?.op === 'delete') {
+        const slug = typeof body.slug === 'string' ? body.slug.trim().toLowerCase() : '';
+        if (!pageSlugPattern.test(slug)) return reply(400, { error: 'Invalid page address.' });
+        delete pages[slug];
+        await sql`INSERT INTO youth_public_site_config (key, value)
+          VALUES ('pages', ${JSON.stringify(pages)}::jsonb)
+          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
+        await sql`DELETE FROM youth_public_site_images WHERE key = ${`page.${slug}.photo`}`.catch(() => {});
+        await audit(sql, session, 'Deleted custom public page', slug);
+        return reply(200, { pages });
+      }
+
+      const clean = sanitizeCustomPage(body?.page);
+      if (!clean) return reply(400, { error: 'Enter a valid page address, title, and page content.' });
+      if (!pages[clean.slug] && Object.keys(pages).length >= 20) {
+        return reply(400, { error: 'You can create up to 20 custom pages.' });
+      }
+      pages[clean.slug] = clean;
+      await sql`INSERT INTO youth_public_site_config (key, value)
+        VALUES ('pages', ${JSON.stringify(pages)}::jsonb)
+        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
+      await audit(sql, session, 'Saved custom public page', clean.slug);
+      return reply(200, { page: clean, pages });
     }
     if (req.method === 'POST' && action === 'profilePhoto') {
       let body: { photo?: unknown } | null;
