@@ -1,7 +1,47 @@
+import { useEffect } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { ChevronDown, Facebook, Pencil } from 'lucide-react';
 import { PublicCopyEditor, usePublicNavigation } from '@/components/PublicCopyEditor';
 import { getPanelHex, resolveNavHref, type NavTargetType } from '@/lib/public-site-navigation';
+
+function clampNavPanel(details: HTMLDetailsElement) {
+  const panel = details.querySelector<HTMLElement>(':scope > div');
+  if (!panel) return;
+  panel.style.setProperty('--nav-shift', '0px');
+
+  if (!details.open) {
+    panel.style.top = '';
+    panel.style.maxHeight = '';
+    return;
+  }
+
+  const viewportWidth = document.documentElement.clientWidth;
+  if (viewportWidth < 640) {
+    const headerBottom = details.closest('header')?.getBoundingClientRect().bottom
+      ?? details.getBoundingClientRect().bottom;
+    const topPx = Math.max(0, Math.round(headerBottom));
+    panel.style.top = `${topPx}px`;
+    panel.style.maxHeight = `calc(100dvh - ${topPx + 16}px)`;
+    return;
+  }
+
+  panel.style.top = '';
+  panel.style.maxHeight = '';
+
+  const margin = 12;
+  const rect = panel.getBoundingClientRect();
+  let shift = 0;
+
+  if (rect.right > viewportWidth - margin) {
+    shift -= rect.right - (viewportWidth - margin);
+  }
+  if (rect.left + shift < margin) {
+    shift += margin - (rect.left + shift);
+  }
+  if (Math.abs(shift) > 0.5) {
+    panel.style.setProperty('--nav-shift', `${Math.round(shift)}px`);
+  }
+}
 
 function NavDestinationLink({
   targetType,
@@ -40,6 +80,14 @@ function NavDestinationLink({
 function PublicHeaderNav() {
   const { navigation, editing, openEditor } = usePublicNavigation();
 
+  useEffect(() => {
+    function syncOpenPanels() {
+      document.querySelectorAll<HTMLDetailsElement>('details[name="lifegen-navigation"][open]').forEach(clampNavPanel);
+    }
+    window.addEventListener('resize', syncOpenPanels, { passive: true });
+    return () => window.removeEventListener('resize', syncOpenPanels);
+  }, []);
+
   return (
     <nav aria-label="Portal navigation" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[#101b21] sm:gap-x-5">
       {navigation.map(item => {
@@ -75,8 +123,12 @@ function PublicHeaderNav() {
             name="lifegen-navigation"
             style={{ '--nav-panel': panelHex } as React.CSSProperties}
             className="group relative"
+            onToggle={event => clampNavPanel(event.currentTarget)}
             onPointerEnter={event => {
-              if (event.pointerType === 'mouse') event.currentTarget.open = true;
+              if (event.pointerType === 'mouse') {
+                event.currentTarget.open = true;
+                clampNavPanel(event.currentTarget);
+              }
             }}
             onPointerLeave={event => {
               if (event.pointerType === 'mouse' && !event.currentTarget.contains(document.activeElement)) event.currentTarget.open = false;

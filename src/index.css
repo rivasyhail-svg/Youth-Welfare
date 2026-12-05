@@ -332,11 +332,14 @@ header details[name="lifegen-navigation"] > div {
   border-radius: 0;
   padding: 1.1rem 1.35rem;
   box-shadow: 0 16px 26px #101b2126;
+  max-width: calc(100vw - 1.5rem);
+  translate: var(--nav-shift, 0px) 0;
 }
 
 header details[name="lifegen-navigation"] > div a {
   padding: .85rem .35rem;
   letter-spacing: .095em;
+  overflow-wrap: anywhere;
 }
 
 header details[name="lifegen-navigation"]:nth-of-type(2) > div a {
@@ -347,20 +350,20 @@ header details[name="lifegen-navigation"]:nth-of-type(2) > div a {
 @media (min-width: 640px) {
   header details[name="lifegen-navigation"] > div {
     top: calc(100% + .5rem);
-    width: 15rem;
-    max-width: calc(100vw - 2rem);
+    width: min(15rem, calc(100vw - 1.5rem));
+    max-height: calc(100dvh - 7rem);
   }
 
   header details[name="lifegen-navigation"]:first-of-type > div {
     left: 0;
     right: auto;
-    width: 17rem;
+    width: min(17rem, calc(100vw - 1.5rem));
   }
 
   header details[name="lifegen-navigation"]:nth-of-type(2):not(:last-of-type) > div {
     left: 50%;
     right: auto;
-    width: min(33rem, 70vw);
+    width: min(33rem, calc(100vw - 1.5rem));
     transform: translateX(-60%);
     gap: 1.7rem;
   }
