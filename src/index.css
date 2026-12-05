@@ -118,6 +118,16 @@ All colors MUST be HSL.
     @apply bg-background font-sans text-foreground;
   }
 
+  #top {
+    min-height: 100vh;
+  }
+
+  @supports (min-height: 100dvh) {
+    #top {
+      min-height: 100dvh;
+    }
+  }
+
   h1, h2, h3, h4, h5, h6 {
     @apply font-heading;
   }
