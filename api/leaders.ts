@@ -412,15 +412,34 @@ export default async function leaders(req: IncomingMessage & { body?: unknown },
         await sql`INSERT INTO youth_public_site_config (key, value)
           VALUES ('pages', ${JSON.stringify(pages)}::jsonb)
           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
-        await sql`DELETE FROM youth_public_site_images WHERE key = ${`page.${slug}.photo`}`.catch(() => {});
+        await sql`DELETE FROM youth_public_site_images
+          WHERE key = ${`page.${slug}.photo`} OR key LIKE ${`page.${slug}.block.%.photo`}`.catch(() => {});
         await audit(sql, session, 'Deleted custom public page', slug);
         return reply(200, { pages });
       }
 
+      if (body?.op === 'reorder') {
+        const order = Array.isArray((body as { order?: unknown }).order)
+          ? (body as { order: unknown[] }).order.filter((item): item is string => typeof item === 'string' && pageSlugPattern.test(item))
+          : [];
+        order.forEach((slug, index) => {
+          if (pages[slug]) pages[slug] = { ...pages[slug], homeOrder: index + 1 };
+        });
+        await sql`INSERT INTO youth_public_site_config (key, value)
+          VALUES ('pages', ${JSON.stringify(pages)}::jsonb)
+          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
+        await audit(sql, session, 'Reordered public website sections');
+        return reply(200, { pages });
+      }
+
       const clean = sanitizeCustomPage(body?.page);
-      if (!clean) return reply(400, { error: 'Enter a valid page address, title, and page content.' });
+      if (!clean) return reply(400, { error: 'Enter a valid page address, title, and at least one text or photo block.' });
       if (!pages[clean.slug] && Object.keys(pages).length >= 20) {
         return reply(400, { error: 'You can create up to 20 custom pages.' });
+      }
+      if (!pages[clean.slug] && clean.showOnHome && clean.homeOrder === 0) {
+        const maxOrder = Object.values(pages).reduce((max, item) => Math.max(max, item.homeOrder), 0);
+        clean.homeOrder = maxOrder + 1;
       }
       pages[clean.slug] = clean;
       await sql`INSERT INTO youth_public_site_config (key, value)

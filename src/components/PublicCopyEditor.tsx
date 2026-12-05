@@ -1,8 +1,10 @@
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Camera, Pencil, RotateCcw, Upload } from 'lucide-react';
+import { Camera, FilePlus2, Pencil, RotateCcw, Upload } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { PublicNavigationEditorDialog } from '@/components/PublicNavigationEditorDialog';
+import { PublicPageDesignerDialog } from '@/components/PublicPageDesignerDialog';
 import { leaderToast } from '@/lib/leader-toast';
+import { preparePublicImage } from '@/lib/public-image-prepare';
 import {
   defaultNavigation,
   sanitizeNavigation,
@@ -12,7 +14,6 @@ import {
 } from '@/lib/public-site-navigation';
 
 const api = '/api/leaders?action=';
-const maxImageChars = 680000;
 
 type Selection = { key: string; text: string; previous: string | null; label: string };
 type ImageSelection = {
@@ -31,6 +32,12 @@ type NavModalState = {
   pageSlug: string | null;
 };
 
+type PageDesignerState = {
+  open: boolean;
+  slug: string | null;
+  defaultShowOnHome: boolean;
+};
+
 type EditorContextValue = {
   copy: Record<string, string>;
   images: Record<string, string>;
@@ -42,53 +49,12 @@ type EditorContextValue = {
   select: (field: Selection) => void;
   selectImage: (field: ImageSelection) => void;
   openNavigationEditor: (menuId?: string | null) => void;
-  openPageEditor: (slug?: string | null) => void;
+  openPageEditor: (slug?: string | null, options?: { defaultShowOnHome?: boolean }) => void;
+  deletePage: (slug: string) => Promise<boolean>;
+  reorderHomePages: (order: string[]) => Promise<boolean>;
 };
 
 const CopyContext = createContext<EditorContextValue | null>(null);
-
-async function preparePublicImage(file: File, maxEdge: number, preserveAlpha: boolean): Promise<string> {
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
-    throw new Error('Choose a JPG, PNG, or WebP image up to 10 MB.');
-  }
-  const bitmap = await createImageBitmap(file);
-  try {
-    let scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
-    const wantsAlpha = preserveAlpha && (file.type === 'image/png' || file.type === 'image/webp');
-
-    for (let attempt = 0; attempt < 4; attempt++) {
-      const width = Math.max(1, Math.round(bitmap.width * scale));
-      const height = Math.max(1, Math.round(bitmap.height * scale));
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const context = canvas.getContext('2d');
-      if (!context) throw new Error('Could not prepare this photo.');
-      if (!wantsAlpha) {
-        context.fillStyle = '#ffffff';
-        context.fillRect(0, 0, width, height);
-      }
-      context.drawImage(bitmap, 0, 0, width, height);
-
-      for (const quality of [0.86, 0.78, 0.7, 0.6, 0.5]) {
-        const webp = canvas.toDataURL('image/webp', quality);
-        if (webp.startsWith('data:image/webp;base64,') && webp.length <= maxImageChars) return webp;
-        if (!wantsAlpha) {
-          const jpeg = canvas.toDataURL('image/jpeg', quality);
-          if (jpeg.startsWith('data:image/jpeg;base64,') && jpeg.length <= maxImageChars) return jpeg;
-        }
-      }
-      if (wantsAlpha) {
-        const png = canvas.toDataURL('image/png');
-        if (png.startsWith('data:image/png;base64,') && png.length <= maxImageChars) return png;
-      }
-      scale *= 0.75;
-    }
-    throw new Error('This photo is too large to publish. Choose a smaller image.');
-  } finally {
-    bitmap.close();
-  }
-}
 
 export function PublicCopyEditor({ children, enabled = true }: { children: ReactNode; enabled?: boolean }) {
   const [copy, setCopy] = useState<Record<string, string>>({});
@@ -102,6 +68,7 @@ export function PublicCopyEditor({ children, enabled = true }: { children: React
   const [selected, setSelected] = useState<Selection | null>(null);
   const [selectedImage, setSelectedImage] = useState<ImageSelection | null>(null);
   const [navModal, setNavModal] = useState<NavModalState>({ open: false, tab: 'menu', menuId: null, pageSlug: null });
+  const [pageDesigner, setPageDesigner] = useState<PageDesignerState>({ open: false, slug: null, defaultShowOnHome: true });
   const [pendingPhoto, setPendingPhoto] = useState<string | null>(null);
   const [pendingFileName, setPendingFileName] = useState('');
   const [preparingPhoto, setPreparingPhoto] = useState(false);
@@ -224,10 +191,30 @@ export function PublicCopyEditor({ children, enabled = true }: { children: React
     }
   }
 
-  async function savePage(page: CustomPublicPage): Promise<boolean> {
+  async function savePage(
+    page: CustomPublicPage,
+    stagedImages: Record<string, string | null> = {},
+  ): Promise<boolean> {
     if (busy) return false;
     setBusy(true);
     try {
+      const imageEntries = Object.entries(stagedImages);
+      for (const [key, value] of imageEntries) {
+        const imgResponse = await fetch(api + 'publicImageEditor', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ key, value }),
+        });
+        const imgResult = await imgResponse.json();
+        if (!imgResponse.ok) throw new Error(imgResult.error ?? 'Could not save one of the page photos.');
+        setImages(current => {
+          const next = { ...current };
+          if (imgResult.entry?.value) next[imgResult.entry.key] = imgResult.entry.value;
+          else delete next[key];
+          return next;
+        });
+      }
+
       const response = await fetch(api + 'publicPageEditor', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -260,13 +247,38 @@ export function PublicCopyEditor({ children, enabled = true }: { children: React
       setPages(sanitizePagesMap(result.pages));
       setImages(current => {
         const next = { ...current };
-        delete next[`page.${slug}.photo`];
+        const prefix = `page.${slug}.`;
+        for (const key of Object.keys(next)) {
+          if (key.startsWith(prefix)) delete next[key];
+        }
         return next;
       });
       leaderToast.success('Custom page deleted.');
       return true;
     } catch (cause) {
       leaderToast.error(cause instanceof Error ? cause.message : 'Could not delete this page.');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function reorderHomePages(order: string[]): Promise<boolean> {
+    if (busy) return false;
+    setBusy(true);
+    try {
+      const response = await fetch(api + 'publicPageEditor', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ op: 'reorder', order }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error ?? 'Could not reorder pages.');
+      setPages(sanitizePagesMap(result.pages));
+      leaderToast.success('Page order updated.');
+      return true;
+    } catch (cause) {
+      leaderToast.error(cause instanceof Error ? cause.message : 'Could not reorder pages.');
       return false;
     } finally {
       setBusy(false);
@@ -309,13 +321,23 @@ export function PublicCopyEditor({ children, enabled = true }: { children: React
       setSelectedImage(field);
     },
     openNavigationEditor: (menuId = null) => setNavModal({ open: true, tab: 'menu', menuId, pageSlug: null }),
-    openPageEditor: (pageSlug = null) => setNavModal({ open: true, tab: 'pages', menuId: null, pageSlug }),
+    openPageEditor: (pageSlug = null, options) => setPageDesigner({
+      open: true,
+      slug: pageSlug ?? null,
+      defaultShowOnHome: options?.defaultShowOnHome ?? true,
+    }),
+    deletePage,
+    reorderHomePages,
   }}>
     {children}
-    {enabled && canEdit && <div className="fixed bottom-4 left-4 z-40 flex gap-2"><button type="button" aria-pressed={editing} onClick={() => setEditing(value => !value)}
+    {enabled && canEdit && <div className="fixed bottom-4 left-4 z-40 flex flex-wrap gap-2"><button type="button" aria-pressed={editing} onClick={() => setEditing(value => !value)}
       className="flex items-center gap-2 rounded-lg bg-violet-700 px-4 py-3 text-sm font-semibold text-white shadow-lg hover:bg-violet-800">
       <Pencil size={16} aria-hidden="true" /> {editing ? 'Done editing' : 'Edit website'}
-    </button>{editorOnly && <button type="button" onClick={() => void signOut()}
+    </button>{editing && <button type="button"
+      onClick={() => setPageDesigner({ open: true, slug: null, defaultShowOnHome: true })}
+      className="flex items-center gap-2 rounded-lg border border-violet-200 bg-white px-4 py-3 text-sm font-semibold text-violet-900 shadow-lg hover:bg-violet-50">
+      <FilePlus2 size={16} aria-hidden="true" /> Add page
+    </button>}{editorOnly && <button type="button" onClick={() => void signOut()}
       className="rounded-lg border border-violet-100 bg-white px-3 text-sm font-semibold text-violet-800 shadow-lg">Sign out</button>}</div>}
 
     <Dialog open={Boolean(selected)} onOpenChange={open => { if (!open && !busy) setSelected(null); }}>
@@ -393,11 +415,24 @@ export function PublicCopyEditor({ children, enabled = true }: { children: React
       navigation={navigation}
       hasCustomNavigation={Boolean(customNavigation)}
       pages={pages}
+      images={images}
       busy={busy}
       onClose={() => setNavModal(prev => ({ ...prev, open: false }))}
       onSaveNavigation={saveNavigation}
       onSavePage={savePage}
       onDeletePage={deletePage}
+    />
+
+    <PublicPageDesignerDialog
+      open={pageDesigner.open}
+      initialPage={pageDesigner.slug ? (pages[pageDesigner.slug] ?? null) : null}
+      initialSlug={pageDesigner.slug}
+      defaultShowOnHome={pageDesigner.defaultShowOnHome}
+      existingPages={pages}
+      existingImages={images}
+      busy={busy}
+      onClose={() => setPageDesigner(prev => ({ ...prev, open: false }))}
+      onSave={savePage}
     />
   </CopyContext.Provider>;
 }
@@ -420,9 +455,13 @@ export function usePublicPages() {
   const editor = useContext(CopyContext);
   return {
     pages: editor?.pages ?? {},
+    images: editor?.images ?? {},
     loaded: editor?.loaded ?? false,
     editing: editor?.editing ?? false,
-    openPageEditor: (slug?: string | null) => editor?.openPageEditor(slug ?? null),
+    openPageEditor: (slug?: string | null, options?: { defaultShowOnHome?: boolean }) =>
+      editor?.openPageEditor(slug ?? null, options),
+    deletePage: (slug: string) => editor ? editor.deletePage(slug) : Promise.resolve(false),
+    reorderHomePages: (order: string[]) => editor ? editor.reorderHomePages(order) : Promise.resolve(false),
   };
 }
 

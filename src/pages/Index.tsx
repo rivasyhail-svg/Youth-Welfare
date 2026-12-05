@@ -1,4 +1,6 @@
-import { PublicImage, PublicText, useEditingPublicCopy, usePublicImage, usePublicImageMap } from '@/components/PublicCopyEditor';
+import { PublicImage, PublicText, useEditingPublicCopy, usePublicImage, usePublicImageMap, usePublicPages } from '@/components/PublicCopyEditor';
+import { HomeCustomPagesBand } from '@/components/PublicCustomPageSection';
+import { getHomeCustomPages } from '@/lib/public-site-navigation';
 import { useEffect, useState, type MouseEvent } from 'react';
 import { ArrowDown, ArrowRight, Camera, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
@@ -191,12 +193,32 @@ function HeroBackdrop() {
 
 export default function Index() {
   const { pathname, hash } = useLocation();
+  const { pages, images, editing, openPageEditor, deletePage, reorderHomePages } = usePublicPages();
 
   useEffect(() => {
     const sectionId = hash.slice(1) || (pathname === '/check-in' ? 'check-in' : '');
     if (sectionId && sectionId !== 'top') document.getElementById(sectionId)?.scrollIntoView();
     else window.scrollTo(0, 0);
   }, [pathname, hash]);
+
+  function handleMoveHomePage(slug: string, delta: -1 | 1) {
+    const ordered = getHomeCustomPages(pages).map(item => item.slug);
+    const index = ordered.indexOf(slug);
+    const nextIndex = index + delta;
+    if (index < 0 || nextIndex < 0 || nextIndex >= ordered.length) return;
+    const copy = [...ordered];
+    const [moved] = copy.splice(index, 1);
+    copy.splice(nextIndex, 0, moved);
+    void reorderHomePages(copy);
+  }
+
+  function handleDeleteHomePage(slug: string) {
+    const page = pages[slug];
+    if (!page) return;
+    if (window.confirm(`Delete the added page "${page.title}"? This will remove it from the public website.`)) {
+      void deletePage(slug);
+    }
+  }
 
   return (
     <main id="main-content" className="flex-1 bg-[#fdfcf7] text-[#143d35]">
@@ -295,6 +317,16 @@ export default function Index() {
       </section>
 
       <CommunityCarousel />
+
+      <HomeCustomPagesBand
+        pages={pages}
+        imageMap={images}
+        editing={editing}
+        onAddPage={() => openPageEditor(null, { defaultShowOnHome: true })}
+        onEditPage={slug => openPageEditor(slug)}
+        onMovePage={handleMoveHomePage}
+        onDeletePage={handleDeleteHomePage}
+      />
 
       <section aria-labelledby="actions-heading" className="bg-white text-[#101b21]">
         <h2 id="actions-heading" className="mx-auto max-w-3xl scroll-mt-24 px-5 pt-12 text-center text-2xl font-normal leading-snug sm:text-3xl lg:pt-16 lg:text-4xl">

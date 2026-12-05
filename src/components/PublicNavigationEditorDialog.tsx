@@ -2,12 +2,11 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ExternalLink, FileText, Menu, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { PublicPageDesignerDialog } from '@/components/PublicPageDesignerDialog';
 import {
   defaultNavigation,
   homeSectionOptions,
   navPanelColors,
-  normalizeSlug,
-  sanitizeCustomPage,
   sanitizeNavigation,
   type CustomPublicPage,
   type NavMenuItem,
@@ -22,10 +21,11 @@ type Props = {
   navigation: NavMenuItem[];
   hasCustomNavigation: boolean;
   pages: Record<string, CustomPublicPage>;
+  images: Record<string, string>;
   busy: boolean;
   onClose: () => void;
   onSaveNavigation: (navigation: NavMenuItem[] | null) => Promise<boolean>;
-  onSavePage: (page: CustomPublicPage) => Promise<boolean>;
+  onSavePage: (page: CustomPublicPage, stagedImages?: Record<string, string | null>) => Promise<boolean>;
   onDeletePage: (slug: string) => Promise<boolean>;
 };
 
@@ -42,18 +42,6 @@ const cloneNavigation = (items: NavMenuItem[]): NavMenuItem[] =>
       links: group.links.map(link => ({ ...link })),
     })),
   }));
-
-const emptyPage = (slug = ''): CustomPublicPage => ({
-  slug,
-  eyebrow: 'LifeGen Youth Welfare',
-  title: '',
-  subtitle: '',
-  body: '',
-  ctaLabel: 'Start your check-in',
-  ctaTargetType: 'section',
-  ctaTarget: '#check-in',
-  heroColor: 'bg-[#153c34]',
-});
 
 function DestinationPicker({
   targetType,
@@ -158,6 +146,7 @@ export function PublicNavigationEditorDialog({
   navigation,
   hasCustomNavigation,
   pages,
+  images,
   busy,
   onClose,
   onSaveNavigation,
@@ -168,9 +157,9 @@ export function PublicNavigationEditorDialog({
   const [tab, setTab] = useState<'menu' | 'pages'>(initialTab);
   const [draftNav, setDraftNav] = useState<NavMenuItem[]>(() => cloneNavigation(navigation));
   const [activeMenuIndex, setActiveMenuIndex] = useState(0);
-  const [editingPage, setEditingPage] = useState<CustomPublicPage | null>(null);
-  const [isNewPage, setIsNewPage] = useState(false);
-  const [slugTouched, setSlugTouched] = useState(false);
+  const [designerOpen, setDesignerOpen] = useState(false);
+  const [designerSlug, setDesignerSlug] = useState<string | null>(null);
+  const [designerDefaultHome, setDesignerDefaultHome] = useState(false);
   const [pendingAssign, setPendingAssign] = useState<PendingLinkAssign>(null);
   const [error, setError] = useState('');
 
@@ -192,25 +181,14 @@ export function PublicNavigationEditorDialog({
     }
 
     if (initialTab === 'pages' && initialPageSlug) {
-      const existing = pages[initialPageSlug];
-      if (existing) {
-        setEditingPage({ ...existing });
-        setIsNewPage(false);
-        setSlugTouched(true);
-      } else {
-        setEditingPage({
-          ...emptyPage(normalizeSlug(initialPageSlug)),
-          title: initialPageSlug.replace(/-/g, ' ').replace(/\b\w/g, char => char.toUpperCase()),
-        });
-        setIsNewPage(true);
-        setSlugTouched(true);
-      }
+      setDesignerSlug(initialPageSlug);
+      setDesignerDefaultHome(true);
+      setDesignerOpen(true);
     } else {
-      setEditingPage(null);
-      setIsNewPage(false);
-      setSlugTouched(false);
+      setDesignerOpen(false);
+      setDesignerSlug(null);
     }
-  }, [open, initialTab, initialMenuId, initialPageSlug, navigation, pages]);
+  }, [open, initialTab, initialMenuId, initialPageSlug, navigation]);
 
   const activeMenu = draftNav[activeMenuIndex] ?? draftNav[0];
 
@@ -259,21 +237,18 @@ export function PublicNavigationEditorDialog({
   function startNewPage(assign: PendingLinkAssign = null) {
     setError('');
     setPendingAssign(assign);
-    setEditingPage(emptyPage());
-    setIsNewPage(true);
-    setSlugTouched(false);
-    setTab('pages');
+    setDesignerSlug(null);
+    setDesignerDefaultHome(assign === null);
+    setDesignerOpen(true);
   }
 
   function startEditPage(slug: string) {
-    const found = pages[slug];
-    if (!found) return;
+    if (!pages[slug]) return;
     setError('');
     setPendingAssign(null);
-    setEditingPage({ ...found });
-    setIsNewPage(false);
-    setSlugTouched(true);
-    setTab('pages');
+    setDesignerSlug(slug);
+    setDesignerDefaultHome(pages[slug].showOnHome);
+    setDesignerOpen(true);
   }
 
   async function handlePublishNav() {
@@ -297,16 +272,12 @@ export function PublicNavigationEditorDialog({
     }
   }
 
-  async function handleSavePage() {
-    if (!editingPage) return;
-    setError('');
-    const clean = sanitizeCustomPage(editingPage);
-    if (!clean) {
-      setError('Enter a page title, a valid URL slug (letters, numbers, hyphens), and page content.');
-      return;
-    }
-    const ok = await onSavePage(clean);
-    if (!ok) return;
+  async function handleSaveDesignedPage(
+    page: CustomPublicPage,
+    stagedImages: Record<string, string | null>,
+  ): Promise<boolean> {
+    const ok = await onSavePage(page, stagedImages);
+    if (!ok) return false;
 
     if (pendingAssign) {
       if (pendingAssign.kind === 'menu') {
@@ -314,7 +285,7 @@ export function PublicNavigationEditorDialog({
           ...menu,
           mode: 'link',
           targetType: 'page',
-          target: clean.slug,
+          target: page.slug,
         }));
       } else {
         updateMenu(pendingAssign.menuIndex, menu => ({
@@ -324,18 +295,16 @@ export function PublicNavigationEditorDialog({
             links: group.links.map((link, li) => li !== pendingAssign.linkIndex ? link : {
               ...link,
               targetType: 'page',
-              target: clean.slug,
+              target: page.slug,
             }),
           }),
         }));
       }
       setPendingAssign(null);
-      setEditingPage(null);
       setTab('menu');
-      return;
     }
-
-    setEditingPage(null);
+    setDesignerOpen(false);
+    return true;
   }
 
   return (
@@ -718,18 +687,18 @@ export function PublicNavigationEditorDialog({
             </div>
           )}
 
-          {tab === 'pages' && !editingPage && (
+          {tab === 'pages' && (
             <div className="grid gap-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm text-slate-600">
-                  Create custom pages you can link directly from your top navigation menu.
+                  Design custom pages with photos and text side by side. Show them on the homepage right above &ldquo;At LifeGen…&rdquo; or link them from your top menu.
                 </p>
                 <button
                   type="button"
                   onClick={() => startNewPage(null)}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-violet-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-violet-800"
                 >
-                  <Plus size={14} aria-hidden="true" /> Create new page
+                  <Plus size={14} aria-hidden="true" /> Design new page
                 </button>
               </div>
 
@@ -737,7 +706,7 @@ export function PublicNavigationEditorDialog({
                 <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center">
                   <p className="text-sm font-semibold text-slate-800">No custom pages yet</p>
                   <p className="mt-1 text-xs text-slate-600">
-                    Click &ldquo;Create new page&rdquo; to build a custom page (for example: Events, About LifeGen, or FAQs) and link it from the menu.
+                    Click &ldquo;Design new page&rdquo; to build a page with photos and text (left, right, top, or bottom) and display it on the homepage or link it in the menu.
                   </p>
                 </div>
               ) : (
@@ -745,13 +714,18 @@ export function PublicNavigationEditorDialog({
                   {pageList.map(page => (
                     <div key={page.slug} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5">
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span
                             className="inline-block size-3 rounded-full"
                             style={{ backgroundColor: navPanelColors.find(c => c.value === page.heroColor)?.hex ?? '#153c34' }}
                             aria-hidden="true"
                           />
                           <p className="truncate text-sm font-bold text-slate-900">{page.title}</p>
+                          {page.showOnHome && (
+                            <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-violet-800">
+                              On homepage
+                            </span>
+                          )}
                         </div>
                         <p className="mt-0.5 text-xs text-slate-500">/page/{page.slug}</p>
                       </div>
@@ -768,7 +742,7 @@ export function PublicNavigationEditorDialog({
                           onClick={() => startEditPage(page.slug)}
                           className="rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1.5 text-xs font-semibold text-violet-800 hover:bg-violet-100"
                         >
-                          Edit
+                          Edit design
                         </button>
                         <button
                           type="button"
@@ -783,162 +757,6 @@ export function PublicNavigationEditorDialog({
                   ))}
                 </div>
               )}
-            </div>
-          )}
-
-          {tab === 'pages' && editingPage && (
-            <div className="grid gap-4">
-              <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-3">
-                <p className="text-sm font-bold text-slate-900">
-                  {isNewPage ? 'Create custom page' : `Edit page: /page/${editingPage.slug}`}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => { setEditingPage(null); setPendingAssign(null); setError(''); }}
-                  className="text-xs font-semibold text-slate-600 hover:text-slate-900"
-                >
-                  Back to pages list
-                </button>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="grid gap-1 text-xs font-semibold text-slate-700">
-                  Page title *
-                  <input
-                    type="text"
-                    maxLength={120}
-                    value={editingPage.title}
-                    placeholder="e.g. Upcoming Youth Events"
-                    onChange={event => {
-                      const title = event.currentTarget.value;
-                      setEditingPage(prev => prev ? {
-                        ...prev,
-                        title,
-                        slug: isNewPage && !slugTouched ? normalizeSlug(title) : prev.slug,
-                      } : prev);
-                    }}
-                    className="h-9 rounded-lg border border-slate-300 px-3 text-sm font-medium text-slate-900"
-                  />
-                </label>
-
-                <label className="grid gap-1 text-xs font-semibold text-slate-700">
-                  Page web address (slug) *
-                  <div className="flex items-center rounded-lg border border-slate-300 bg-slate-50 px-2.5">
-                    <span className="text-xs text-slate-500">/page/</span>
-                    <input
-                      type="text"
-                      maxLength={49}
-                      disabled={!isNewPage}
-                      value={editingPage.slug}
-                      placeholder="youth-events"
-                      onChange={event => {
-                        setSlugTouched(true);
-                        const slug = normalizeSlug(event.currentTarget.value);
-                        setEditingPage(prev => prev ? { ...prev, slug } : prev);
-                      }}
-                      className="h-9 w-full bg-transparent px-1 text-sm font-medium text-slate-900 focus:outline-none disabled:text-slate-500"
-                    />
-                  </div>
-                </label>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="grid gap-1 text-xs font-semibold text-slate-700">
-                  Eyebrow label
-                  <input
-                    type="text"
-                    maxLength={60}
-                    value={editingPage.eyebrow}
-                    onChange={event => {
-                      const eyebrow = event.currentTarget.value;
-                      setEditingPage(prev => prev ? { ...prev, eyebrow } : prev);
-                    }}
-                    className="h-9 rounded-lg border border-slate-300 px-3 text-sm text-slate-900"
-                  />
-                </label>
-
-                <div className="grid gap-1 text-xs font-semibold text-slate-700">
-                  Banner color
-                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                    {navPanelColors.map(color => (
-                      <button
-                        key={color.value}
-                        type="button"
-                        title={color.label}
-                        onClick={() => setEditingPage(prev => prev ? { ...prev, heroColor: color.value } : prev)}
-                        className={`size-7 rounded-full ${
-                          editingPage.heroColor === color.value ? 'ring-2 ring-violet-700 ring-offset-2' : ''
-                        }`}
-                        style={{ backgroundColor: color.hex }}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <label className="grid gap-1 text-xs font-semibold text-slate-700">
-                Short intro / subtitle
-                <input
-                  type="text"
-                  maxLength={320}
-                  value={editingPage.subtitle}
-                  placeholder="A quick summary shown right below the page title."
-                  onChange={event => {
-                    const subtitle = event.currentTarget.value;
-                    setEditingPage(prev => prev ? { ...prev, subtitle } : prev);
-                  }}
-                  className="h-9 rounded-lg border border-slate-300 px-3 text-sm text-slate-900"
-                />
-              </label>
-
-              <label className="grid gap-1 text-xs font-semibold text-slate-700">
-                Page content *
-                <textarea
-                  rows={7}
-                  maxLength={12000}
-                  value={editingPage.body}
-                  placeholder={'Write your page content here.\n\n## Section Heading\nSeparate paragraphs with a blank line.\n- Start a line with "- " for bullet points.'}
-                  onChange={event => {
-                    const body = event.currentTarget.value;
-                    setEditingPage(prev => prev ? { ...prev, body } : prev);
-                  }}
-                  className="rounded-lg border border-slate-300 p-3 text-sm leading-relaxed text-slate-900"
-                />
-                <span className="text-[11px] font-normal text-slate-500">
-                  Tip: Use blank lines for paragraphs, &ldquo;## Heading&rdquo; for section titles, and &ldquo;- Item&rdquo; for bullet points. You can also add a banner photo directly on the page after saving.
-                </span>
-              </label>
-
-              <div className="grid gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-                <label className="grid gap-1 text-xs font-semibold text-slate-700">
-                  Optional button text (leave blank to hide button)
-                  <input
-                    type="text"
-                    maxLength={60}
-                    value={editingPage.ctaLabel}
-                    placeholder="e.g. Start your check-in"
-                    onChange={event => {
-                      const ctaLabel = event.currentTarget.value;
-                      setEditingPage(prev => prev ? { ...prev, ctaLabel } : prev);
-                    }}
-                    className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900"
-                  />
-                </label>
-                {editingPage.ctaLabel.trim() && (
-                  <DestinationPicker
-                    targetType={editingPage.ctaTargetType}
-                    target={editingPage.ctaTarget}
-                    pages={pageList.filter(p => p.slug !== editingPage.slug)}
-                    onChange={(nextType, nextTarget) => setEditingPage(prev => prev ? {
-                      ...prev,
-                      ctaTargetType: nextType,
-                      ctaTarget: nextTarget,
-                    } : prev)}
-                    onCreatePage={() => startNewPage(null)}
-                    onEditPage={startEditPage}
-                  />
-                )}
-              </div>
             </div>
           )}
 
@@ -972,25 +790,6 @@ export function PublicNavigationEditorDialog({
                 </button>
               </div>
             </>
-          ) : editingPage ? (
-            <>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => { setEditingPage(null); setPendingAssign(null); setError(''); }}
-                className="rounded-lg border bg-white px-4 py-2 text-sm"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void handleSavePage()}
-                className="rounded-lg bg-violet-700 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-800 disabled:opacity-50"
-              >
-                {busy ? 'Saving…' : pendingAssign ? 'Save page & link to menu' : 'Save & publish page'}
-              </button>
-            </>
           ) : (
             <div className="ml-auto">
               <button type="button" onClick={onClose} className="rounded-lg border bg-white px-4 py-2 text-sm">Close</button>
@@ -998,6 +797,19 @@ export function PublicNavigationEditorDialog({
           )}
         </div>
       </DialogContent>
+
+      <PublicPageDesignerDialog
+        open={designerOpen}
+        initialPage={designerSlug ? (pages[designerSlug] ?? null) : null}
+        initialSlug={designerSlug}
+        defaultShowOnHome={designerDefaultHome}
+        existingPages={pages}
+        existingImages={images}
+        busy={busy}
+        saveButtonLabel={pendingAssign ? 'Save page & link to menu' : undefined}
+        onClose={() => { setDesignerOpen(false); setPendingAssign(null); }}
+        onSave={handleSaveDesignedPage}
+      />
     </Dialog>
   );
 }
