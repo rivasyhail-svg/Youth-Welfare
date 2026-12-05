@@ -172,7 +172,7 @@ export default function PortalLayout() {
   const publicPage = pathname === '/' || pathname === '/check-in' || pathname.startsWith('/page/');
   return (
     <PublicCopyEditor enabled={publicPage}>
-      <div id="top" className="flex min-h-screen flex-col bg-[#f5f7f2] text-[#17382c]">
+      <div id="top" className="flex flex-col bg-[#f5f7f2] text-[#17382c]">
         <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:z-20 focus:bg-white focus:px-4 focus:py-2">Skip to content</a>
         <header className="sticky top-0 z-20 border-b border-[#d9e4da] bg-white">
           <div className={`mx-auto flex min-h-16 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2 sm:px-8 ${publicPage
@@ -196,9 +196,9 @@ export default function PortalLayout() {
           </div>
         </header>
         <Outlet />
-        <footer className="bg-[#101b21] text-white">
+        <footer className="mt-auto w-full shrink-0 bg-[#101b21] text-white">
           <div className="border-t border-white/15 bg-[#101b21]">
-            <div className="mx-auto flex max-w-7xl flex-col gap-1 px-5 py-4 text-sm text-[#d9e4e8] sm:flex-row sm:items-center sm:justify-between sm:px-9 lg:px-12">
+            <div className="mx-auto flex max-w-7xl flex-col items-center gap-1 px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] text-center text-sm text-[#d9e4e8] sm:flex-row sm:items-center sm:justify-between sm:px-9 sm:py-4 sm:text-left lg:px-12">
               <p>© {new Date().getFullYear()} LifeGen Youth Welfare</p>
               <p>Powered by <span className="font-semibold text-white">LCF Dev Team</span></p>
             </div>
