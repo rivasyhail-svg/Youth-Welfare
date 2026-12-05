@@ -1,4 +1,4 @@
-import { PublicText, useEditingPublicCopy } from '@/components/PublicCopyEditor';
+import { PublicImage, PublicText, useEditingPublicCopy } from '@/components/PublicCopyEditor';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 const stories = [
@@ -78,7 +78,8 @@ export default function CommunityCarousel() {
                 <div key={photo} role="group" aria-roledescription="slide" aria-label={`${index + 1} of ${stories.length}`} aria-hidden={index !== active}
                   className="grid w-full shrink-0 items-center gap-7 md:min-h-[29rem] md:grid-cols-[0.95fr_1.15fr] md:gap-10 lg:gap-16 xl:min-h-[35rem]">
                   <div className={index % 2 === 0 ? 'md:order-2' : undefined}>
-                    <img src={'/assets/' + photo} alt={alt} decoding="async"
+                    <PublicImage field={`community.${index}.photo`} fallback={'/assets/' + photo}
+                      alt={alt} label={`testimony ${index + 1} photo`} preserveAlpha
                       className="mx-auto h-72 w-full object-contain object-bottom sm:h-96 lg:h-[29rem] xl:h-[35rem]" />
                   </div>
                   <div className="border-l-2 border-[#6a0172] pb-2 pl-5 md:pb-0 md:pl-7">

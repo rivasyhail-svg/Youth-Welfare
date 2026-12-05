@@ -361,18 +361,18 @@ header details[name="lifegen-navigation"]:nth-of-type(2) > div a {
     left: .15rem;
     width: .85rem;
     height: .85rem;
-    background: #6a0172;
+    background: var(--nav-panel, #6a0172);
     clip-path: polygon(0 0, 100% 100%, 0 100%);
     content: "";
     pointer-events: none;
   }
 
   header details[name="lifegen-navigation"]:nth-of-type(2) > summary::after {
-    background: #14566c;
+    background: var(--nav-panel, #14566c);
   }
 
   header details[name="lifegen-navigation"]:nth-of-type(3) > summary::after {
-    background: #a83e20;
+    background: var(--nav-panel, #a83e20);
   }
 }
 

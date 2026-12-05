@@ -1,6 +1,6 @@
-import { PublicCopyEditor, PublicText } from '@/components/PublicCopyEditor';
+import { PublicImage, PublicText, useEditingPublicCopy, usePublicImage, usePublicImageMap } from '@/components/PublicCopyEditor';
 import { useEffect, useState, type MouseEvent } from 'react';
-import { ArrowDown, ArrowRight } from 'lucide-react';
+import { ArrowDown, ArrowRight, Camera, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import CheckIn from './CheckIn';
 import CommunityCarousel from '@/components/CommunityCarousel';
@@ -119,18 +119,27 @@ function scrollToCheckIn(event: MouseEvent<HTMLAnchorElement>) {
   frame = window.requestAnimationFrame(tick);
 }
 
-export default function Index() {
-  const { pathname, hash } = useLocation();
+function HeroBackdrop() {
+  const editing = useEditingPublicCopy();
+  const customImages = usePublicImageMap();
   const [photoStep, setPhotoStep] = useState(0);
-  const photoIndex = photoStep % heroPhotos.length;
+  const photoIndex = ((photoStep % heroPhotos.length) + heroPhotos.length) % heroPhotos.length;
+  const previousIndex = ((photoIndex - 1) + heroPhotos.length) % heroPhotos.length;
   const [playing] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const currentHero = usePublicImage(
+    `hero.photo.${photoIndex}`,
+    heroPhotos[photoIndex],
+    `hero photo ${photoIndex + 1}`,
+    { maxEdge: 1600 },
+  );
+  const previousSrc = customImages[`hero.photo.${previousIndex}`] ?? heroPhotos[previousIndex];
 
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || editing) return;
 
     const nextIndex = (photoIndex + 1) % heroPhotos.length;
     const nextPhoto = new Image();
-    nextPhoto.src = heroPhotos[nextIndex];
+    nextPhoto.src = customImages[`hero.photo.${nextIndex}`] ?? heroPhotos[nextIndex];
     const timer = window.setTimeout(async () => {
       try {
         await nextPhoto.decode();
@@ -144,7 +153,44 @@ export default function Index() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [photoIndex, playing]);
+  }, [customImages, editing, photoIndex, playing]);
+
+  return (
+    <>
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-20 [container-type:size]">
+        {photoStep > 0 ? (
+          <img src={previousSrc}
+            alt="" className="absolute inset-0 size-full object-cover object-[center_58%]" />
+        ) : null}
+        <img key={`${photoStep}:${currentHero.src}`} src={currentHero.src} alt=""
+          fetchPriority={photoIndex === 0 ? 'high' : 'auto'}
+          className="absolute inset-0 size-full object-cover object-[center_58%] motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500" />
+      </div>
+      {editing && (
+        <div className="absolute right-4 top-4 z-20 flex flex-wrap items-center gap-1.5 rounded-xl border border-white/25 bg-[#101b21]/85 p-1.5 text-xs font-semibold text-white shadow-lg backdrop-blur-sm">
+          <button type="button" aria-label="Previous hero photo"
+            onClick={() => setPhotoStep(step => step - 1)}
+            className="grid size-8 place-items-center rounded-lg hover:bg-white/15">
+            <ChevronLeft size={16} aria-hidden="true" />
+          </button>
+          <span className="px-1.5 tabular-nums">Hero {photoIndex + 1} / {heroPhotos.length}</span>
+          <button type="button" aria-label="Next hero photo"
+            onClick={() => setPhotoStep(step => step + 1)}
+            className="grid size-8 place-items-center rounded-lg hover:bg-white/15">
+            <ChevronRight size={16} aria-hidden="true" />
+          </button>
+          <button type="button" onClick={currentHero.edit}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-violet-700 px-3 py-1.5 text-white hover:bg-violet-600">
+            <Camera size={14} aria-hidden="true" /> Change photo
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+export default function Index() {
+  const { pathname, hash } = useLocation();
 
   useEffect(() => {
     const sectionId = hash.slice(1) || (pathname === '/check-in' ? 'check-in' : '');
@@ -153,19 +199,10 @@ export default function Index() {
   }, [pathname, hash]);
 
   return (
-    <PublicCopyEditor>
     <main id="main-content" className="flex-1 bg-[#fdfcf7] text-[#143d35]">
       <section aria-labelledby="welcome-title"
         className="relative isolate grid min-h-[min(32rem,80svh)] content-center overflow-hidden bg-[#153c34] text-white md:min-h-[min(47rem,85svh)]">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-20 [container-type:size]">
-          {photoStep > 0 ? (
-            <img src={heroPhotos[(photoIndex + heroPhotos.length - 1) % heroPhotos.length]}
-              alt="" className="absolute inset-0 size-full object-cover object-[center_58%]" />
-          ) : null}
-          <img key={photoStep} src={heroPhotos[photoIndex]} alt=""
-            fetchPriority={photoIndex === 0 ? 'high' : 'auto'}
-            className="absolute inset-0 size-full object-cover object-[center_58%] motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500" />
-        </div>
+        <HeroBackdrop />
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(8,22,18,.70),rgba(9,26,21,.39)_52%,rgba(9,26,21,.15))]" />
         <div className="mx-auto w-full max-w-7xl px-5 py-14 sm:px-9 lg:px-12">
           <p className="mb-4 text-sm font-bold uppercase tracking-[0.16em] text-[#f7e4af] sm:text-base">
@@ -204,8 +241,9 @@ export default function Index() {
               <div className="absolute left-[10%] top-[17%] h-1 w-7 rotate-[25deg] rounded-full bg-[#fbbb02]" />
               <div className="absolute right-[7%] top-[-9%] h-7 w-14 -rotate-[24deg] rounded-[50%] border-t-[3px] border-[#fbbb02]" />
             </div>
-            <img src="/assets/testimony-cutout.webp" alt="LifeGen participant smiling and giving a thumbs-up"
-              loading="lazy" decoding="async" className="relative mx-auto h-auto w-[80%]" />
+            <PublicImage field="mission.photo" fallback="/assets/testimony-cutout.webp"
+              alt="LifeGen participant smiling and giving a thumbs-up" label="mission portrait photo"
+              loading="lazy" preserveAlpha className="relative mx-auto h-auto w-[80%]" />
           </div>
         </div>
       </section>
@@ -218,8 +256,10 @@ export default function Index() {
           <div id="support" className="mt-12 grid scroll-mt-24 gap-10 md:grid-cols-3 lg:gap-14">
             {supportAreas.map(({ id, title, description, photoAlt }) => (
               <article id={id} key={id} className="mx-auto max-w-sm scroll-mt-28">
-                <img src={'/assets/support-' + id + '.webp'} alt={photoAlt} width={420} height={420}
-                  loading="lazy" decoding="async" className="mx-auto size-48 rounded-full border-4 border-[#f0522d] object-cover sm:size-56 lg:size-60" />
+                <PublicImage field={`support.${id}.photo`} fallback={'/assets/support-' + id + '.webp'}
+                  alt={photoAlt} label={`${title} photo`} width={420} height={420}
+                  loading="lazy" maxEdge={900} wrapperClassName="mx-auto w-fit"
+                  className="mx-auto size-48 rounded-full border-4 border-[#f0522d] object-cover sm:size-56 lg:size-60" />
                 <h3 className="mt-6 font-sans text-base font-bold uppercase tracking-[0.15em] lg:text-lg"><PublicText field={`support.${id}.title`} label={`${title} heading`} fallback={title} /></h3>
                 <p className="mt-3 text-base leading-relaxed"><PublicText field={`support.${id}.description`} label={`${title} description`} fallback={description} /></p>
               </article>
@@ -240,7 +280,9 @@ export default function Index() {
           <div className="mt-10 space-y-10 lg:mt-14 lg:space-y-14">
             {impactStories.map(({ title, description, file, alt }, index) => (
               <article key={title} className="grid items-center gap-6 md:grid-cols-2 lg:gap-12">
-                <img src={'/assets/impact-' + file + '.webp'} alt={alt} loading="lazy" decoding="async"
+                <PublicImage field={`impact.${index}.photo`} fallback={'/assets/impact-' + file + '.webp'}
+                  alt={alt} label={`impact story ${index + 1} photo`} loading="lazy" maxEdge={1400}
+                  wrapperClassName={index % 2 ? 'md:order-2' : undefined}
                   className={index % 2 ? 'w-full rounded-xl md:order-2' : 'w-full rounded-xl'} />
                 <div className="border-l-4 border-[#7ad3e5] pl-5 md:pl-7">
                   <h3 className="text-2xl font-semibold text-white sm:text-3xl"><PublicText field={`impact.${index}.title`} label={`impact story ${index + 1} heading`} fallback={title} /></h3>
@@ -285,6 +327,5 @@ export default function Index() {
         </aside>
       </div>
     </main>
-    </PublicCopyEditor>
   );
 }

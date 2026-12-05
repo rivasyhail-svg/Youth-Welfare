@@ -720,21 +720,38 @@
   html:has(.analytics-workspace),
   body:has(.analytics-workspace) {
     overscroll-behavior-y: none;
-    background-color: #101b21;
+    background-color: #f3f2fa;
   }
 
   #top:has(.analytics-workspace) {
     min-height: 100dvh;
+    background-color: #f3f2fa;
     overflow-x: clip;
   }
 
   #top:has(.analytics-workspace) > header { display: none; }
 
   #top:has(.analytics-workspace) > footer {
-    flex-shrink: 0;
+    flex: 0 0 auto;
+    height: auto;
+    min-height: 0;
     margin-top: auto;
     width: 100%;
     position: relative;
+    background-color: #101b21;
+  }
+
+  #top:has(.analytics-workspace) > footer > div {
+    background-color: #101b21;
+  }
+
+  #top:has(.analytics-workspace) > footer > div > div {
+    padding: .75rem 1rem calc(.75rem + env(safe-area-inset-bottom, 0px));
+    gap: .15rem;
+    font-size: .78rem;
+    line-height: 1.35;
+    text-align: center;
+    align-items: center;
   }
 
   main.analytics-workspace {
