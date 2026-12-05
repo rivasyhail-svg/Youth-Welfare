@@ -346,8 +346,9 @@ header details[name="lifegen-navigation"]:nth-of-type(2) > div a {
 
 @media (min-width: 640px) {
   header details[name="lifegen-navigation"] > div {
-    top: 100%;
+    top: calc(100% + .5rem);
     width: 15rem;
+    max-width: calc(100vw - 2rem);
   }
 
   header details[name="lifegen-navigation"]:first-of-type > div {
@@ -356,48 +357,18 @@ header details[name="lifegen-navigation"]:nth-of-type(2) > div a {
     width: 17rem;
   }
 
-  header details[name="lifegen-navigation"]:nth-of-type(2) > div {
+  header details[name="lifegen-navigation"]:nth-of-type(2):not(:last-of-type) > div {
     left: 50%;
     right: auto;
     width: min(33rem, 70vw);
-    transform: translateX(-56%);
+    transform: translateX(-60%);
     gap: 1.7rem;
   }
 
-  header details[name="lifegen-navigation"][open] > summary::after {
-    position: absolute;
-    z-index: 31;
-    top: calc(100% - .55rem);
-    left: .15rem;
-    width: .85rem;
-    height: .85rem;
-    background: var(--nav-panel, #6a0172);
-    clip-path: polygon(0 0, 100% 100%, 0 100%);
-    content: "";
-    pointer-events: none;
-  }
-
-  header details[name="lifegen-navigation"]:nth-of-type(2) > summary::after {
-    background: var(--nav-panel, #14566c);
-  }
-
-  header details[name="lifegen-navigation"]:nth-of-type(3) > summary::after {
-    background: var(--nav-panel, #a83e20);
-  }
-}
-
-@media (min-width: 640px) {
-  header details[name="lifegen-navigation"] > div {
-    top: calc(100% + .5rem);
-  }
-
-  header details[name="lifegen-navigation"]:nth-of-type(2) > div {
-    transform: translateX(-50%);
-  }
-
-  header details[name="lifegen-navigation"]:nth-of-type(3) > div {
-    left: 0;
-    right: auto;
+  header details[name="lifegen-navigation"]:nth-of-type(n + 3) > div,
+  header details[name="lifegen-navigation"]:last-of-type > div {
+    left: auto;
+    right: 0;
   }
 
   header details[name="lifegen-navigation"][open] > summary::before {
@@ -408,22 +379,32 @@ header details[name="lifegen-navigation"]:nth-of-type(2) > div a {
   }
 
   header details[name="lifegen-navigation"][open] > summary::after {
+    position: absolute;
+    z-index: 31;
     top: calc(100% - .1rem);
+    left: 0;
     width: 1.15rem;
     height: .65rem;
+    background: var(--nav-panel, #6a0172);
+    clip-path: polygon(0 0, 100% 100%, 0 100%);
+    content: "";
+    pointer-events: none;
   }
 
-  header details[name="lifegen-navigation"]:nth-of-type(2)[open] > summary::after {
+  header details[name="lifegen-navigation"]:nth-of-type(2):not(:last-of-type)[open] > summary::after {
     left: 50%;
     transform: translateX(-50%);
+    background: var(--nav-panel, #14566c);
     clip-path: polygon(50% 0, 100% 100%, 0 100%);
   }
-}
 
-@media (640px <= width < 900px) {
-  header details[name="lifegen-navigation"]:nth-of-type(3) > div {
+  header details[name="lifegen-navigation"]:nth-of-type(n + 3)[open] > summary::after,
+  header details[name="lifegen-navigation"]:last-of-type[open] > summary::after {
     left: auto;
     right: 0;
+    transform: none;
+    background: var(--nav-panel, #a83e20);
+    clip-path: polygon(100% 0, 100% 100%, 0 100%);
   }
 }
 
